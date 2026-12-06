@@ -4,9 +4,9 @@ Dernière mise à jour : 2026-12-06
 
 ## État général
 
-- **Étape en cours :** Étape 0 - Initialisation du dépôt.
-- **Avancement :** Étape 0 terminée et vérifiée.
-- **Étapes 1 à 10 :** non commencées.
+- **Étape en cours :** Étape 2 - Parsing GPX.
+- **Avancement :** Étapes 0 et 1 terminées et vérifiées.
+- **Étapes 2 à 10 :** non commencées.
 - **Dépôt Git :** initialisation locale effectuée, aucun commit créé.
 
 ## Décisions de l'étape 0
@@ -31,6 +31,8 @@ Dernière mise à jour : 2026-12-06
 - [x] Initialisation de Git sans création de commit.
 - [x] Création de l'environnement virtuel et installation des dépendances Python.
 - [x] Validation des tests, du lint/formatage, du build, du lanceur headless et des outils FFmpeg.
+- [x] Étape 1 : parsing vidéo avec ffprobe, mesure de durée basée sur les PTS et métadonnées partielles explicites.
+- [x] Tests sur l'échantillon MP4, chemin accentué, fichier absent/invalide, média sans vidéo, durée indéterminée et ffprobe absent.
 
 ## Commandes d'installation et d'utilisation
 
@@ -67,7 +69,14 @@ Résultats :
 - `ffmpeg -version` et `ffprobe -version` : exécutables disponibles, version 6.1.1.
 - `ffmpeg -L` : configuration locale avec `--enable-gpl`; elle émet un avertissement de différence de configuration entre bibliothèques FFmpeg. Les commandes de version et ffprobe restent disponibles ; vérifier le build FFmpeg choisi avant toute redistribution.
 
+## Étape 1 - Parsing vidéo
+
+- Service : `src/gpx_video_editor/media_probe.py`, API `probe_video(path)`.
+- Durée : calculée en flux depuis le PTS minimal et la fin du paquet vidéo (PTS + durée), sans décodage vidéo ni mise en mémoire du média.
+- Métadonnées : résolution, taux moyen et nominal, codec et nombre d'images ; propriétés absentes représentées comme indisponibles avec avertissements explicites.
+- Résultat sur `FR_Le_petit_Menglonnais.mp4` : durée 1783 s, 1280 × 720, 30/1 i/s, AV1, 53490 images.
+- Résultat : `python -m pytest -q tests/test_media_probe.py` — 7 tests réussis.
+
 ## Suite
 
-1. Installer les dépendances dans `.venv` et relever les versions résolues.
-2. Étape suivante : implémenter l'analyse des métadonnées vidéo avec ffprobe (Étape 1).
+Étape suivante : implémenter le parsing GPX robuste (Étape 2).

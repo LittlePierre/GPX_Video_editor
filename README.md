@@ -1,6 +1,6 @@
 # GPX Tagged Video
 
-Application de bureau locale pour synchroniser une vidéo et une trace GPX. Le projet est au stade d'initialisation ; le suivi des étapes est dans [SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
+Application de bureau locale pour synchroniser une vidéo et une trace GPX. Le parsing des métadonnées vidéo (Étape 1) est implémenté ; le suivi des étapes est dans [SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
 
 ## Prérequis
 
@@ -34,6 +34,12 @@ ffmpeg -L               # consulter les licences activées dans ce build
 ```
 
 Les tests Qt tournent avec le backend `offscreen` et n'ont pas besoin d'un affichage graphique.
+
+## Analyse des vidéos
+
+Le service `gpx_video_editor.media_probe.probe_video(path)` utilise `ffprobe` pour lire le codec, la résolution, les fréquences d'images et le nombre d'images s'ils sont disponibles. La durée est calculée à partir des PTS et durées de paquets vidéo, sans décoder la vidéo ni se fier à la durée du conteneur. Les métadonnées absentes sont signalées dans `VideoMetadata.warnings`; un chemin absent ou un fichier illisible produit une erreur explicite.
+
+Les tests ciblés s'exécutent avec `python -m pytest tests/test_media_probe.py`. Ils incluent l'échantillon local et créent des médias synthétiques temporaires pour les cas limites.
 
 ## Licences des dépendances principales
 

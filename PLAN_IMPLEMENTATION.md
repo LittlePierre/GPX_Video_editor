@@ -2,6 +2,8 @@
 
 Ce document est destiné à un agent LLM chargé de concevoir, réaliser et tester une première version du logiciel. Il décrit le produit attendu et ses critères de validation ; **ne pas commencer par modifier les fichiers d'exemple ni par coder avant d'avoir établi le plan technique et les tests**.
 
+L'agent LLM ne devra jamais faire commiter ou push sur  git sans demande explicite de l'utilisateur.
+
 ## 1. Objectif
 
 Créer une application de bureau permettant de charger une vidéo MP4 et une trace GPX, de les visualiser et de les synchroniser manuellement, puis d'exporter des fichiers utilisables par Incyclist et d'autres logiciels de home training.
