@@ -98,6 +98,18 @@ Les sources ne sont pas modifiées et un fichier de destination existant demande
 confirmation. Cette première étape exporte uniquement la vidéo ; l'export GPX sera
 implémenté à l'étape 8.
 
+## Montage multi-plages
+
+Le bouton « Nouvelle plage » ajoute une association à partir des bornes vidéo et
+GPX courantes. La liste permet de sélectionner, modifier, supprimer et réordonner
+les plages. Les boutons « Annuler » et « Rétablir » couvrent ces opérations.
+
+Le menu « Fichier » permet d'enregistrer un projet `.gpv.json` et de le rouvrir.
+Le projet conserve les chemins des sources, les identifiants et les bornes dans
+l'ordre de sortie. Si une source a été déplacée ou supprimée, l'application
+indique le chemin à retrouver. Une fermeture avec des modifications non
+enregistrées demande confirmation.
+
 ## Navigation synchronisée
 
 La barre temporelle permet de déplacer la lecture et les boutons « Image précédente »

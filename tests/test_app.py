@@ -9,6 +9,7 @@ from PySide6.QtGui import QMouseEvent, QPixmap, QWheelEvent
 
 from gpx_video_editor import __version__
 from gpx_video_editor.app import create_main_window
+from gpx_video_editor.project_io import ProjectError
 
 
 def create_video(path: Path) -> Path:
@@ -261,6 +262,54 @@ def test_track_view_projects_northward_points_above_southward_points(qapp, tmp_p
     projected_y = {point.latitude: y for _, y, point in window.track_view._projected_points}
 
     assert projected_y[45.000004] < projected_y[45.0]
+    window.close()
+
+
+def test_project_round_trip_keeps_two_ranges_in_chosen_order(qapp, tmp_path):
+    video_path = create_video(tmp_path / "projet.mp4")
+    gpx_path = create_gpx(tmp_path / "projet.gpx")
+    window = create_main_window()
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+
+    window.video_start.setValue(0.0)
+    window.video_end.setValue(0.5)
+    window.gpx_start.setValue(0.0)
+    window.gpx_end.setValue(0.5)
+    first = window.associate_range()
+
+    window._new_range()
+    window.video_start.setValue(1.0)
+    window.video_end.setValue(1.5)
+    window.gpx_start.setValue(1.0)
+    window.gpx_end.setValue(1.5)
+    second = window.associate_range()
+
+    window._move_selected_range(-1)
+    project_path = tmp_path / "deux plages.gpv.json"
+    window.save_project(project_path)
+    reopened = create_main_window()
+    reopened.open_project(project_path)
+
+    assert tuple(pair.id for pair in reopened.range_editor.ranges) == (second.id, first.id)
+    assert reopened.range_editor.ranges[0].video.start == 1.0
+    assert not reopened._unsaved_changes
+    window.close()
+    reopened.close()
+
+
+def test_project_reports_moved_source(qapp, tmp_path):
+    window = create_main_window()
+    video_path = create_video(tmp_path / "source.mp4")
+    gpx_path = create_gpx(tmp_path / "source.gpx")
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    project_path = tmp_path / "source.gpv.json"
+    window.save_project(project_path)
+    video_path.unlink()
+
+    with pytest.raises(ProjectError, match="déplacée|manquante"):
+        window.open_project(project_path)
     window.close()
 
 

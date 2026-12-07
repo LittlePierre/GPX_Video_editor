@@ -4,11 +4,12 @@ Dernière mise à jour : 2026-12-07
 
 ## État général
 
-- **Avancement :** Étapes 0 à 5 terminées et vérifiées.
-- **Prochaine étape :** Étape 6 - Montage complet.
+- **Avancement :** Étapes 0 à 6 terminées et vérifiées.
+- **Prochaine étape :** Étape 7 - Export vidéo multi-plages.
 - **Étape 5 :** Navigation synchronisée terminée.
-- **Étapes 6 à 10 :** non commencées.
-- **Dépôt Git :** étape 3 commitée localement ; changements des étapes 3 et 4 non commités ; aucun push effectué.
+- **Étape 6 :** Montage complet terminé.
+- **Étapes 7 à 10 :** non commencées.
+- **Dépôt Git :** étape 5 commitée et poussée par l'utilisateur.
 
 ## Décisions de l'étape 0
 
@@ -40,6 +41,7 @@ Dernière mise à jour : 2026-12-07
 - [x] Étape 4 : lecture vidéo, visualisation GPX locale, association des plages, synchronisation d'aperçu, récapitulatif et export MP4 vérifié.
 - [x] Étape 5 : navigation temporelle, navigation image par image, recherche vidéo/GPX et surlignage des plages sur la carte.
 - [x] Correctifs d'interface : marqueur visible avant association, déplacement du marqueur, zoom/panoramique et fond OpenStreetMap activable avec attribution.
+- [x] Étape 6 : montage multi-plages, réordonnancement, annulation/rétablissement, sauvegarde et ouverture du projet.
 
 ## Commandes d'installation et d'utilisation
 
@@ -89,7 +91,7 @@ Résultats :
 
 ## Suite
 
-Étape suivante : montage complet (Étape 6).
+Étape suivante : export vidéo multi-plages (Étape 7).
 
 ## Étape 2 - Parsing GPX
 
@@ -168,4 +170,18 @@ Résultats :
   parente disponible en cache est affichée pendant le chargement des tuiles du zoom
   courant. Un test couvre la continuité des bords et le découpage de la tuile parente.
 - Vérification après correctifs : `python -m pytest -q` — 39 tests réussis ;
+  `ruff check .`, `ruff format --check .` et `python -m build` réussis.
+
+## Étape 6 - Montage complet
+
+- Plusieurs plages peuvent être ajoutées, sélectionnées, modifiées, supprimées,
+  déplacées dans l'ordre de sortie et restaurées avec l'annulation/rétablissement.
+- Le menu « Fichier » permet d'enregistrer et de rouvrir un projet JSON versionné.
+- Le format conserve les chemins résolus des sources, les identifiants, les bornes
+  vidéo/GPX et l'ordre des plages.
+- Les chemins relatifs sont résolus depuis le dossier du projet ; une source
+  déplacée ou absente produit une erreur actionnable.
+- Une sortie avec modifications non enregistrées demande confirmation avant
+  fermeture en mode graphique.
+- Vérification : `python -m pytest -q` — 45 tests réussis ;
   `ruff check .`, `ruff format --check .` et `python -m build` réussis.

@@ -103,6 +103,14 @@ class RangeEditor:
     def ranges(self) -> tuple[RangePair, ...]:
         return self._ranges
 
+    @property
+    def can_undo(self) -> bool:
+        return bool(self._undo)
+
+    @property
+    def can_redo(self) -> bool:
+        return bool(self._redo)
+
     def add(self, pair: RangePair) -> RangePair:
         pair = self._normalize_pair(pair)
         if any(existing.id == pair.id for existing in self._ranges):

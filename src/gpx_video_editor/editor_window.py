@@ -4,7 +4,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QStandardPaths, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtNetwork import (
@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -31,6 +33,11 @@ from PySide6.QtWidgets import (
 
 from gpx_video_editor.gpx_io import GpxDocument, GpxParseError, GpxPoint, parse_gpx
 from gpx_video_editor.media_probe import VideoMetadata, VideoProbeError, probe_video
+from gpx_video_editor.project_io import (
+    ProjectError,
+    load_project,
+    save_project,
+)
 from gpx_video_editor.ranges import (
     GpxRange,
     RangeEditor,
@@ -478,6 +485,8 @@ class EditorWindow(QMainWindow):
         self.gpx_time_start: datetime | None = None
         self.gpx_time_end: datetime | None = None
         self._target_video_position_milliseconds = 0
+        self._unsaved_changes = False
+        self._project_path: Path | None = None
 
         self.player = QMediaPlayer(self)
         self.audio_output = QAudioOutput(self)
@@ -521,6 +530,18 @@ class EditorWindow(QMainWindow):
         self.summary_button = QPushButton("Récapitulatif")
         self.export_button = QPushButton("Exporter la vidéo MP4")
         self.range_summary = QLabel("Aucune plage associée.")
+        self.range_list = QListWidget()
+        self.new_range_button = QPushButton("Nouvelle plage")
+        self.remove_range_button = QPushButton("Supprimer")
+        self.move_up_button = QPushButton("Monter")
+        self.move_down_button = QPushButton("Descendre")
+        self.undo_button = QPushButton("Annuler")
+        self.redo_button = QPushButton("Rétablir")
+        self.remove_range_button.setEnabled(False)
+        self.move_up_button.setEnabled(False)
+        self.move_down_button.setEnabled(False)
+        self.undo_button.setEnabled(False)
+        self.redo_button.setEnabled(False)
         self.summary_button.setEnabled(False)
         self.export_button.setEnabled(False)
         self.associate_button.setEnabled(False)
@@ -541,6 +562,13 @@ class EditorWindow(QMainWindow):
     def _build_ui(self) -> None:
         central = QWidget(self)
         root = QVBoxLayout(central)
+
+        file_menu = self.menuBar().addMenu("Fichier")
+        open_project_action = file_menu.addAction("Ouvrir un projet…")
+        save_project_action = file_menu.addAction("Enregistrer le projet…")
+        open_project_action.triggered.connect(self._choose_project_open)
+        save_project_action.triggered.connect(self._choose_project_save)
+
         file_row = QHBoxLayout()
         self.open_video_button = QPushButton("Ouvrir une vidéo MP4…")
         self.open_gpx_button = QPushButton("Ouvrir une trace GPX…")
@@ -579,6 +607,19 @@ class EditorWindow(QMainWindow):
         range_layout.addRow("Fin GPX depuis le premier point", self.gpx_end)
         root.addLayout(range_layout)
 
+        ranges_row = QHBoxLayout()
+        ranges_row.addWidget(self.range_list, 1)
+        range_buttons = QVBoxLayout()
+        range_buttons.addWidget(self.new_range_button)
+        range_buttons.addWidget(self.remove_range_button)
+        range_buttons.addWidget(self.move_up_button)
+        range_buttons.addWidget(self.move_down_button)
+        range_buttons.addWidget(self.undo_button)
+        range_buttons.addWidget(self.redo_button)
+        range_buttons.addStretch()
+        ranges_row.addLayout(range_buttons)
+        root.addLayout(ranges_row)
+
         action_row = QHBoxLayout()
         action_row.addWidget(self.associate_button)
         action_row.addWidget(self.summary_button)
@@ -598,6 +639,13 @@ class EditorWindow(QMainWindow):
         self.associate_button.clicked.connect(self._associate_from_controls)
         self.summary_button.clicked.connect(self._show_summary)
         self.export_button.clicked.connect(self._choose_export_destination)
+        self.new_range_button.clicked.connect(self._new_range)
+        self.remove_range_button.clicked.connect(self._remove_selected_range)
+        self.move_up_button.clicked.connect(lambda: self._move_selected_range(-1))
+        self.move_down_button.clicked.connect(lambda: self._move_selected_range(1))
+        self.undo_button.clicked.connect(self._undo_range_change)
+        self.redo_button.clicked.connect(self._redo_range_change)
+        self.range_list.currentRowChanged.connect(self._select_range_row)
         self.position_slider.sliderMoved.connect(
             lambda milliseconds: self.seek_video(milliseconds / 1000)
         )
@@ -666,11 +714,13 @@ class EditorWindow(QMainWindow):
         else:
             self.range_pair = RangePair(self.range_pair.id, video_range, gpx_range)
             self.range_editor.replace(self.range_pair)
+        self._unsaved_changes = True
         self.range_summary.setText(self._summary_text())
         self.summary_button.setEnabled(True)
         self.export_button.setEnabled(True)
         self.track_view.set_range_pair(self.range_pair)
         self._update_track_marker(self.player.position())
+        self._refresh_range_list()
         self.status_label.setText("Plages associées.")
         return self.range_pair
 
@@ -805,12 +855,14 @@ class EditorWindow(QMainWindow):
             self.range_pair = None
             self.range_summary.setText("Aucune plage associée.")
             self.track_view.set_range_pair(None)
+            self.range_list.clear()
             self.associate_button.setEnabled(True)
             self.summary_button.setEnabled(False)
             self.export_button.setEnabled(False)
         else:
             self.range_editor = None
             self.range_pair = None
+            self.range_list.clear()
             self.associate_button.setEnabled(False)
             self.summary_button.setEnabled(False)
             self.export_button.setEnabled(False)
@@ -964,6 +1016,213 @@ class EditorWindow(QMainWindow):
             f"Vidéo exportée et vérifiée :\n{result.path}\n"
             f"Durée mesurée : {_format_seconds(result.duration_seconds)}",
         )
+
+    def save_project(self, path: str | Path) -> Path:
+        if self.video_metadata is None or self.gpx_document is None:
+            raise ProjectError("Chargez une vidéo et une trace GPX avant d'enregistrer.")
+        if self.range_editor is None:
+            raise ProjectError("Les sources chargées ne permettent pas de définir des plages.")
+        destination = save_project(
+            path,
+            video_path=self.video_metadata.path,
+            gpx_path=self.gpx_document.path,
+            ranges=self.range_editor.ranges,
+        )
+        self._project_path = destination
+        self._unsaved_changes = False
+        self.status_label.setText(f"Projet enregistré : {destination}")
+        return destination
+
+    def open_project(self, path: str | Path) -> None:
+        project = load_project(path)
+        missing = [p for p in (project.video_path, project.gpx_path) if not p.is_file()]
+        if missing:
+            names = "\n".join(str(p) for p in missing)
+            raise ProjectError(
+                "Une source du projet est déplacée ou manquante. "
+                "Rechargez-la depuis son nouvel emplacement.\n" + names
+            )
+        self.load_video(project.video_path)
+        self.load_gpx(project.gpx_path)
+        if self.range_editor is None:
+            raise ProjectError("Les sources du projet ne permettent pas de définir des plages.")
+        for pair in project.ranges:
+            self.range_editor.add(pair)
+        self._project_path = Path(path).expanduser().resolve()
+        self._unsaved_changes = False
+        self.range_pair = None
+        self.track_view.set_range_pair(None)
+        self._refresh_range_list()
+        self.status_label.setText(f"Projet rouvert : {self._project_path}")
+
+    def _choose_project_save(self) -> None:
+        initial = str(self._project_path) if self._project_path is not None else "montage.gpv.json"
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Enregistrer le projet",
+            initial,
+            "Projet GPX Tagged Video (*.gpv.json *.json)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".json":
+            destination = destination.with_suffix(".gpv.json")
+        try:
+            self.save_project(destination)
+        except ProjectError as error:
+            self._show_error("Enregistrement impossible", error)
+
+    def _choose_project_open(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Ouvrir un projet",
+            "",
+            "Projet GPX Tagged Video (*.gpv.json *.json)",
+        )
+        if not path:
+            return
+        try:
+            self.open_project(path)
+        except (ProjectError, OSError, ValueError, VideoProbeError, GpxParseError) as error:
+            self._show_error("Ouverture du projet impossible", error)
+
+    def _refresh_range_list(self) -> None:
+        self.range_list.blockSignals(True)
+        self.range_list.clear()
+        if self.range_editor is not None:
+            for index, pair in enumerate(self.range_editor.ranges, start=1):
+                video = f"{pair.video.start:.3f}–{pair.video.end:.3f} s"
+                gpx = (
+                    f"{pair.gpx.start.isoformat(timespec='seconds')} – "
+                    f"{pair.gpx.end.isoformat(timespec='seconds')}"
+                )
+                item = QListWidgetItem(f"{index}. Vidéo {video} | GPX {gpx}")
+                item.setData(Qt.ItemDataRole.UserRole, pair.id)
+                self.range_list.addItem(item)
+        self.range_list.blockSignals(False)
+        if self.range_pair is not None:
+            for row, pair in enumerate(self.range_editor.ranges if self.range_editor else ()):
+                if pair.id == self.range_pair.id:
+                    self.range_list.setCurrentRow(row)
+                    break
+        self._refresh_range_buttons()
+
+    def _refresh_range_buttons(self) -> None:
+        count = self.range_list.count()
+        row = self.range_list.currentRow()
+        self.remove_range_button.setEnabled(row >= 0)
+        self.move_up_button.setEnabled(row > 0)
+        self.move_down_button.setEnabled(row >= 0 and row + 1 < count)
+        self.undo_button.setEnabled(self.range_editor is not None and self.range_editor.can_undo)
+        self.redo_button.setEnabled(self.range_editor is not None and self.range_editor.can_redo)
+
+    def _new_range(self) -> None:
+        self.range_pair = None
+        self.range_list.clearSelection()
+        self.track_view.set_range_pair(None)
+        self.summary_button.setEnabled(False)
+        self.export_button.setEnabled(False)
+        self.range_summary.setText("Nouvelle plage à associer.")
+        self.status_label.setText("Nouvelle plage : définissez les bornes, puis associez.")
+        self._refresh_range_buttons()
+
+    def _selected_range_id(self) -> str | None:
+        item = self.range_list.currentItem()
+        if item is None:
+            return None
+        value = item.data(Qt.ItemDataRole.UserRole)
+        return value if isinstance(value, str) else None
+
+    def _select_range_row(self, row: int) -> None:
+        if row < 0 or self.range_editor is None:
+            return
+        if row >= len(self.range_editor.ranges):
+            return
+        pair = self.range_editor.ranges[row]
+        self.range_pair = pair
+        self.video_start.setValue(pair.video.start)
+        self.video_end.setValue(pair.video.end)
+        if self.gpx_time_start is not None:
+            self.gpx_start.setValue((pair.gpx.start - self.gpx_time_start).total_seconds())
+            self.gpx_end.setValue((pair.gpx.end - self.gpx_time_start).total_seconds())
+        self.range_summary.setText(self._summary_text())
+        self.summary_button.setEnabled(True)
+        self.export_button.setEnabled(True)
+        self.track_view.set_range_pair(pair)
+        self._update_track_marker(self.player.position())
+        self._refresh_range_buttons()
+
+    def _remove_selected_range(self) -> None:
+        range_id = self._selected_range_id()
+        if range_id is None or self.range_editor is None:
+            return
+        self.range_editor.remove(range_id)
+        self._unsaved_changes = True
+        self.range_pair = None
+        self.track_view.set_range_pair(None)
+        self.range_summary.setText("Aucune plage sélectionnée.")
+        self.summary_button.setEnabled(False)
+        self.export_button.setEnabled(False)
+        self._refresh_range_list()
+        self.status_label.setText("Plage supprimée.")
+
+    def _move_selected_range(self, offset: int) -> None:
+        range_id = self._selected_range_id()
+        if range_id is None or self.range_editor is None:
+            return
+        ids = [pair.id for pair in self.range_editor.ranges]
+        row = ids.index(range_id)
+        target = row + offset
+        if target < 0 or target >= len(ids):
+            return
+        ids[row], ids[target] = ids[target], ids[row]
+        self.range_editor.reorder(ids)
+        self._unsaved_changes = True
+        self._refresh_range_list()
+        self.range_list.setCurrentRow(target)
+        self.status_label.setText("Ordre des plages modifié.")
+
+    def _undo_range_change(self) -> None:
+        if self.range_editor is not None and self.range_editor.undo():
+            self._unsaved_changes = True
+            self.range_pair = None
+            self.track_view.set_range_pair(None)
+            self._refresh_range_list()
+            self.status_label.setText("Modification annulée.")
+
+    def _redo_range_change(self) -> None:
+        if self.range_editor is not None and self.range_editor.redo():
+            self._unsaved_changes = True
+            self.range_pair = None
+            self.track_view.set_range_pair(None)
+            self._refresh_range_list()
+            self.status_label.setText("Modification rétablie.")
+
+    def closeEvent(self, event) -> None:
+        if (
+            self.isVisible()
+            and self._unsaved_changes
+            and QGuiApplication.platformName() != "offscreen"
+        ):
+            answer = QMessageBox.question(
+                self,
+                "Modifications non enregistrées",
+                "Le montage contient des modifications non enregistrées.\nQuitter l'application ?",
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            if answer == QMessageBox.StandardButton.Cancel:
+                event.ignore()
+                return
+            if answer == QMessageBox.StandardButton.Save:
+                self._choose_project_save()
+                if self._unsaved_changes:
+                    event.ignore()
+                    return
+        super().closeEvent(event)
 
     def _show_error(self, title: str, error: Exception) -> None:
         self.status_label.setText(str(error))
