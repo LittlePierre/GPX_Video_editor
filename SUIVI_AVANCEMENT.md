@@ -8,8 +8,9 @@ Dernière mise à jour : 2026-12-07
 - **Prochaine étape :** Étape 7 - Export vidéo multi-plages.
 - **Étape 5 :** Navigation synchronisée terminée.
 - **Étape 6 :** Montage complet terminé.
+- ** Avant de passer à l'étape 7, il faut déjà réaliser l'étape "6 bis" à savoir implémenter les règles de design décrites dans DESIGN_ERGONOMIE_ASSOCIATION_PLAGES.md
 - **Étapes 7 à 10 :** non commencées.
-- **Dépôt Git :** étape 5 commitée et poussée par l'utilisateur.
+- **Dépôt Git :** étape 6 commitée et poussée par l'utilisateur.
 
 ## Décisions de l'étape 0
 
