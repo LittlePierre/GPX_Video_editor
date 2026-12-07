@@ -8,6 +8,7 @@ from gpx_video_editor.gpx_io import GpxParseError, parse_gpx
 ROOT = Path(__file__).parents[1]
 EXAMPLE_GPX = ROOT / "example/FR_Le_petit_Menglonnais/FR_Le_petit_Menglonnais.gpx"
 AFTERNOON_GPX = ROOT / "track/Afternoon_Ride.gpx"
+NEW_GPX = ROOT / "example/new_example/Gravel_le_midi.gpx"
 
 
 def write_gpx(tmp_path: Path, body: str, name: str = "sample.gpx") -> Path:
@@ -52,6 +53,15 @@ def test_parse_second_example_power():
     assert first.power == 0
     assert first.heart_rate == 88
     assert first.cadence == 0
+
+
+def test_parse_new_example_gravel_gpx():
+    document = parse_gpx(NEW_GPX)
+
+    assert document.warnings == ()
+    assert len(document.tracks) == 1
+    assert len(document.segments) == 1
+    assert len(document.points) == 95
 
 
 def test_missing_file():

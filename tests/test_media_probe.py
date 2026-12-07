@@ -12,6 +12,10 @@ EXAMPLE_VIDEO = (
     / "FR_Le_petit_Menglonnais"
     / "FR_Le_petit_Menglonnais.mp4"
 )
+NEW_EXAMPLE_VIDEOS = (
+    Path(__file__).parents[1] / "example" / "new_example" / "GX010005.MP4",
+    Path(__file__).parents[1] / "example" / "new_example" / "GX010005_reduite.mp4",
+)
 
 
 def create_video(path: Path) -> Path:
@@ -49,6 +53,18 @@ def test_probe_reads_example_video_metadata_from_pts():
     assert metadata.nominal_frame_rate == Fraction(30, 1)
     assert metadata.codec_name == "av1"
     assert metadata.frame_count == 53490
+    assert metadata.warnings == ()
+
+
+@pytest.mark.parametrize("video_path", NEW_EXAMPLE_VIDEOS)
+def test_probe_reads_1080p_60fps_new_examples(video_path):
+    metadata = probe_video(video_path)
+
+    assert metadata.duration_seconds == pytest.approx(104.8047)
+    assert (metadata.width, metadata.height) == (1920, 1080)
+    assert metadata.average_frame_rate == Fraction(60000, 1001)
+    assert metadata.nominal_frame_rate == Fraction(60000, 1001)
+    assert metadata.frame_count == 6282
     assert metadata.warnings == ()
 
 

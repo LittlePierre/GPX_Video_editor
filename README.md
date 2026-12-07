@@ -57,6 +57,14 @@ Les tests ciblés s'exécutent avec `python -m pytest tests/test_gpx_io.py`. Ils
 les deux traces d'exemple, les namespaces préfixés, les extensions inconnues, les
 chemins avec caractères accentués et les GPX synthétiques invalides.
 
+## Modèle des plages
+
+Le module `gpx_video_editor.ranges` fournit les structures typées pour les plages
+vidéo, les plages GPX et leur association. `RangeEditor` valide les bornes, les limites
+des deux médias, les chevauchements et applique l'annulation/rétablissement aux
+créations, modifications, suppressions et réordonnancements. `RangeMapping` relie
+linéairement les bornes vidéo et GPX et expose leur écart de durée.
+
 ## Licences des dépendances principales
 
 - PySide6 Essentials : LGPLv3/GPLv3 ou licence commerciale Qt ; vérifier les obligations avant toute redistribution.

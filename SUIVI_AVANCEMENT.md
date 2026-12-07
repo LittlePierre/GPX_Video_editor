@@ -1,14 +1,15 @@
 # Suivi d'avancement
 
-Dernière mise à jour : 2026-12-06
+Dernière mise à jour : 2026-12-07
 
 ## État général
 
 - **Étape en cours :** Étape 3 - Modèle des plages.
 - **Avancement :** Étapes 0 et 1 terminées et vérifiées.
 - **Étape 2 terminée :** parsing GPX robuste.
-- **Étapes 3 à 10 :** non commencées.
-- **Dépôt Git :** initialisation locale effectuée, aucun commit créé.
+- **Étape 3 terminée :** modèle des plages, validation, correspondance linéaire et historique.
+- **Étapes 4 à 10 :** non commencées.
+- **Dépôt Git :** changements de l'étape 3 commités localement, aucun push effectué.
 
 ## Décisions de l'étape 0
 
@@ -33,6 +34,8 @@ Dernière mise à jour : 2026-12-06
 - [x] Création de l'environnement virtuel et installation des dépendances Python.
 - [x] Validation des tests, du lint/formatage, du build, du lanceur headless et des outils FFmpeg.
 - [x] Étape 1 : parsing vidéo avec ffprobe, mesure de durée basée sur les PTS et métadonnées partielles explicites.
+- [x] Étape 2 : parsing GPX robuste namespace-aware.
+- [x] Étape 3 : modèle des plages, validation, correspondance linéaire et annulation/rétablissement.
 - [x] Tests sur l'échantillon MP4, chemin accentué, fichier absent/invalide, média sans vidéo, durée indéterminée et ffprobe absent.
 
 ## Commandes d'installation et d'utilisation
@@ -80,7 +83,7 @@ Résultats :
 
 ## Suite
 
-Étape suivante : créer le modèle des plages, les validations et l'annulation/rétablissement (Étape 3).
+Étape suivante : premier parcours vertical (Étape 4).
 
 ## Étape 2 - Parsing GPX
 
@@ -93,3 +96,13 @@ Résultats :
   temps dupliqué/décroissant, coordonnées hors limites ou altitude invalide.
 - Résultats vérifiés sur les deux GPX d'exemple : 1783 et 4133 points.
 - Résultat : `python -m pytest -q tests/test_gpx_io.py` — 8 tests réussis.
+
+## Étape 3 - Modèle des plages
+
+- Service : `src/gpx_video_editor/ranges.py`, API `RangeEditor` et `RangeMapping`.
+- Structures : plage vidéo, plage GPX et plage associée avec identifiant.
+- Validation des bornes, limites disponibles, inversions et chevauchements vidéo/GPX.
+- Correspondance linéaire aller-retour et calcul explicite des écarts de durée.
+- Historique borné pour création, modification, suppression et réordonnancement.
+- Nouveaux exemples vérifiés : deux MP4 1920 × 1080 à 60000/1001 i/s, durée 104.8047 s,
+  et le GPX `Gravel_le_midi.gpx` avec 95 points.
