@@ -4,9 +4,10 @@ Dernière mise à jour : 2026-12-06
 
 ## État général
 
-- **Étape en cours :** Étape 2 - Parsing GPX.
+- **Étape en cours :** Étape 3 - Modèle des plages.
 - **Avancement :** Étapes 0 et 1 terminées et vérifiées.
-- **Étapes 2 à 10 :** non commencées.
+- **Étape 2 terminée :** parsing GPX robuste.
+- **Étapes 3 à 10 :** non commencées.
 - **Dépôt Git :** initialisation locale effectuée, aucun commit créé.
 
 ## Décisions de l'étape 0
@@ -79,4 +80,16 @@ Résultats :
 
 ## Suite
 
-Étape suivante : implémenter le parsing GPX robuste (Étape 2).
+Étape suivante : créer le modèle des plages, les validations et l'annulation/rétablissement (Étape 3).
+
+## Étape 2 - Parsing GPX
+
+- Service : `src/gpx_video_editor/gpx_io.py`, API `parse_gpx(path)`.
+- Structures : document, métadonnées, pistes, segments, points, horodatages UTC et extensions.
+- Lecture namespace-aware des pistes, segments, points, altitudes, temps et extensions.
+- Extensions connues reconnues : vitesse, fréquence cardiaque, cadence et puissance.
+- Les extensions XML inconnues sont conservées sous forme sérialisée sur chaque point.
+- Avertissements explicites pour piste/segment vide, point sans temps, temps invalide,
+  temps dupliqué/décroissant, coordonnées hors limites ou altitude invalide.
+- Résultats vérifiés sur les deux GPX d'exemple : 1783 et 4133 points.
+- Résultat : `python -m pytest -q tests/test_gpx_io.py` — 8 tests réussis.

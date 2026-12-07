@@ -1,6 +1,8 @@
 # GPX Tagged Video
 
-Application de bureau locale pour synchroniser une vidéo et une trace GPX. Le parsing des métadonnées vidéo (Étape 1) est implémenté ; le suivi des étapes est dans [SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
+Application de bureau locale pour synchroniser une vidéo et une trace GPX. Les
+parsers de métadonnées vidéo (Étape 1) et de trace GPX (Étape 2) sont implémentés ;
+le suivi des étapes est dans [SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
 
 ## Prérequis
 
@@ -40,6 +42,20 @@ Les tests Qt tournent avec le backend `offscreen` et n'ont pas besoin d'un affic
 Le service `gpx_video_editor.media_probe.probe_video(path)` utilise `ffprobe` pour lire le codec, la résolution, les fréquences d'images et le nombre d'images s'ils sont disponibles. La durée est calculée à partir des PTS et durées de paquets vidéo, sans décoder la vidéo ni se fier à la durée du conteneur. Les métadonnées absentes sont signalées dans `VideoMetadata.warnings`; un chemin absent ou un fichier illisible produit une erreur explicite.
 
 Les tests ciblés s'exécutent avec `python -m pytest tests/test_media_probe.py`. Ils incluent l'échantillon local et créent des médias synthétiques temporaires pour les cas limites.
+
+## Analyse des traces GPX
+
+Le service `gpx_video_editor.gpx_io.parse_gpx(path)` lit les pistes, segments et points
+sans dépendre d'un préfixe XML. Il expose les coordonnées, altitudes, horodatages et
+extensions reconnues (vitesse, fréquence cardiaque, cadence et puissance) tout en
+conservant la représentation XML des extensions du point. Les problèmes de données,
+tels que les points sans temps, les horodatages dupliqués ou décroissants, les
+coordonnées invalides et les segments vides, sont ajoutés aux avertissements du
+document.
+
+Les tests ciblés s'exécutent avec `python -m pytest tests/test_gpx_io.py`. Ils couvrent
+les deux traces d'exemple, les namespaces préfixés, les extensions inconnues, les
+chemins avec caractères accentués et les GPX synthétiques invalides.
 
 ## Licences des dépendances principales
 
