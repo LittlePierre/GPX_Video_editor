@@ -4,9 +4,10 @@ Dernière mise à jour : 2026-12-07
 
 ## État général
 
-- **Avancement :** Étapes 0 à 4 terminées et vérifiées.
-- **Prochaine étape :** Étape 5 - Navigation synchronisée.
-- **Étapes 5 à 10 :** non commencées.
+- **Avancement :** Étapes 0 à 5 terminées et vérifiées.
+- **Prochaine étape :** Étape 6 - Montage complet.
+- **Étape 5 :** Navigation synchronisée terminée.
+- **Étapes 6 à 10 :** non commencées.
 - **Dépôt Git :** étape 3 commitée localement ; changements des étapes 3 et 4 non commités ; aucun push effectué.
 
 ## Décisions de l'étape 0
@@ -37,6 +38,8 @@ Dernière mise à jour : 2026-12-07
 - [x] Tests sur l'échantillon MP4, chemin accentué, fichier absent/invalide, média sans vidéo, durée indéterminée et ffprobe absent.
 - [x] Identifiants uniques pour les plages associées, avec test de non-régression.
 - [x] Étape 4 : lecture vidéo, visualisation GPX locale, association des plages, synchronisation d'aperçu, récapitulatif et export MP4 vérifié.
+- [x] Étape 5 : navigation temporelle, navigation image par image, recherche vidéo/GPX et surlignage des plages sur la carte.
+- [x] Correctifs d'interface : marqueur visible avant association, déplacement du marqueur, zoom/panoramique et fond OpenStreetMap activable avec attribution.
 
 ## Commandes d'installation et d'utilisation
 
@@ -83,7 +86,7 @@ Résultats :
 
 ## Suite
 
-Étape suivante : navigation synchronisée (Étape 5).
+Étape suivante : montage complet (Étape 6).
 
 ## Étape 2 - Parsing GPX
 
@@ -128,3 +131,38 @@ Résultats :
   `ruff format --check .` réussis.
 - Essai avec `FR_Le_petit_Menglonnais.mp4` et son GPX : 1783 s, 1783 points ;
   plage vidéo/GPX de 4 s exportée en MP4 H.264 de 4 s et vérifiée.
+
+## Étape 5 - Navigation synchronisée
+
+- Lecture/pause, barre temporelle et navigation précédente/suivante image par image.
+- Recherche vidéo bornée aux limites mesurées ou à la durée du lecteur.
+- Position logique immédiate pour conserver une navigation déterministe avec Qt.
+- Sélection d'un point GPX vers la position vidéo par correspondance linéaire.
+- Marqueur GPX courant pour les positions de la plage associée.
+- Points conservés mis en évidence en orange sur la trace locale ; les points hors
+  plage restent visibles sur le tracé de base.
+- Bornes aux extrêmes, positions exactes et intermédiaires vérifiées par les tests.
+- Résultat ciblé : `python -m pytest tests/test_app.py tests/test_ranges.py` —
+  11 tests réussis.
+
+### Correctifs de navigation et de carte
+
+- Le marqueur est affiché dès que la vidéo mesurable et la trace horodatée sont
+  chargées ; avant toute association il suit le mapping des durées complètes.
+- Après association, le mapping de la plage sélectionnée prend le relais. Cliquer
+  dans la trace ou déplacer le marqueur jaune le long du tracé met à jour la vidéo.
+- Le zoom se fait avec la molette autour du curseur ; le déplacement de la vue se
+  fait avec le bouton droit ou milieu.
+- Le fond OpenStreetMap est facultatif, désactivé par défaut et activé seulement par
+  une case explicite. Les tuiles sont servies par `tile.openstreetmap.org` et mises
+  en cache ; l'attribution OSM et la licence ODbL sont visibles. Le texte de la case
+  indique que la zone consultée est transmise au fournisseur. La trace reste
+  utilisable hors connexion. Le serveur public est best-effort, soumis à sa politique
+  d'utilisation et n'offre aucune garantie de disponibilité ; un autre fournisseur
+  ou un hébergement propre sera nécessaire pour une diffusion à grande échelle.
+- Correctif après signalement : les tuiles sont dessinées avec des rectangles
+  fractionnaires (sans arrondir séparément leur position et leur taille) ; une tuile
+  parente disponible en cache est affichée pendant le chargement des tuiles du zoom
+  courant. Un test couvre la continuité des bords et le découpage de la tuile parente.
+- Vérification après correctifs : `python -m pytest -q` — 39 tests réussis ;
+  `ruff check .`, `ruff format --check .` et `python -m build` réussis.

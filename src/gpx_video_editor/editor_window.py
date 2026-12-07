@@ -3,11 +3,18 @@ from datetime import datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QPointF, QRectF, QStandardPaths, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
+from PySide6.QtNetwork import (
+    QNetworkAccessManager,
+    QNetworkDiskCache,
+    QNetworkReply,
+    QNetworkRequest,
+)
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
@@ -37,6 +44,7 @@ from gpx_video_editor.video_export import VideoExportError, export_video_range
 
 class TrackView(QWidget):
     pointSelected = Signal(object)
+    mapError = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -45,10 +53,45 @@ class TrackView(QWidget):
         self._document: GpxDocument | None = None
         self._current_time: datetime | None = None
         self._projected_points: list[tuple[float, float, GpxPoint]] = []
+        self._projected_segments: list[tuple[float, float, datetime, float, float, datetime]] = []
+        self._range_pair: RangePair | None = None
+        self._view_center: QPointF | None = None
+        self._view_scale: float | None = None
+        self._tiles_enabled = False
+        self._tiles: dict[tuple[int, int, int], QPixmap] = {}
+        self._requested_tiles: set[tuple[int, int, int]] = set()
+        self._tile_error: str | None = None
+        self._dragging_marker = False
+        self._panning = False
+        self._drag_position = QPointF()
+        self._pan_center = QPointF()
+
+        self._network = QNetworkAccessManager(self)
+        cache = QNetworkDiskCache(self)
+        cache_path = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
+        cache.setCacheDirectory(
+            str(Path(cache_path or Path.home() / ".cache") / "gpx-video-editor" / "osm")
+        )
+        cache.setMaximumCacheSize(100 * 1024 * 1024)
+        self._network.setCache(cache)
 
     def set_document(self, document: GpxDocument | None) -> None:
         self._document = document
         self._current_time = None
+        self._range_pair = None
+        self._view_center = None
+        self._view_scale = None
+        self._projected_points = []
+        self._projected_segments = []
+        self.update()
+
+    def set_range_pair(self, pair: RangePair | None) -> None:
+        self._range_pair = pair
+        self.update()
+
+    def set_tiles_enabled(self, enabled: bool) -> None:
+        self._tiles_enabled = enabled
+        self._tile_error = None
         self.update()
 
     def set_current_time(self, value: datetime | None) -> None:
@@ -61,6 +104,7 @@ class TrackView(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.fillRect(self.rect(), self.palette().base())
         self._projected_points = []
+        self._projected_segments = []
         if self._document is None:
             painter.setPen(self.palette().text().color())
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Chargez une trace GPX")
@@ -81,11 +125,8 @@ class TrackView(QWidget):
             )
             return
 
-        reference_latitude = sum(point.latitude for point in coordinates) / len(coordinates)
-        longitude_scale = max(abs(math.cos(math.radians(reference_latitude))), 1e-6)
-        projected = [
-            (point.longitude * longitude_scale, point.latitude, point) for point in coordinates
-        ]
+        projected = [(self._world_coordinates(point), point) for point in coordinates]
+        projected = [(x, y, point) for (x, y), point in projected]
         min_x = min(point[0] for point in projected)
         max_x = max(point[0] for point in projected)
         min_y = min(point[1] for point in projected)
@@ -94,18 +135,24 @@ class TrackView(QWidget):
         bounds = self.rect().adjusted(16, 16, -16, -16)
         span_x = max(max_x - min_x, 1e-9)
         span_y = max(max_y - min_y, 1e-9)
-        scale = min(bounds.width() / span_x, bounds.height() / span_y)
-        center_x = (min_x + max_x) / 2
-        center_y = (min_y + max_y) / 2
+        if self._view_center is None or self._view_scale is None:
+            self._view_scale = max(
+                min(bounds.width() / span_x, bounds.height() / span_y) * 0.9,
+                1e-6,
+            )
+            self._view_center = QPointF((min_x + max_x) / 2, (min_y + max_y) / 2)
 
         def to_screen(x: float, y: float) -> tuple[float, float]:
             return (
-                bounds.center().x() + (x - center_x) * scale,
-                bounds.center().y() - (y - center_y) * scale,
+                bounds.center().x() + (x - self._view_center.x()) * self._view_scale,
+                bounds.center().y() + (y - self._view_center.y()) * self._view_scale,
             )
 
         self._projected_points = [(*to_screen(x, y), point) for x, y, point in projected]
         coordinate_lookup = {id(point): (x, y) for x, y, point in self._projected_points}
+
+        if self._tiles_enabled:
+            self._paint_tiles(painter, bounds)
 
         painter.setPen(QPen(QColor("#276749"), 2))
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -125,6 +172,45 @@ class TrackView(QWidget):
                     started = True
             painter.drawPath(path)
 
+        if self._range_pair is not None:
+            painter.setPen(QPen(QColor("#dd6b20"), 3))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            for segment in self._document.segments:
+                retained_path = QPainterPath()
+                retained_started = False
+                for point in segment.points:
+                    if point.time is None:
+                        retained_started = False
+                        continue
+                    if not (self._range_pair.gpx.start <= point.time <= self._range_pair.gpx.end):
+                        retained_started = False
+                        continue
+                    coordinates_for_point = coordinate_lookup.get(id(point))
+                    if coordinates_for_point is None:
+                        retained_started = False
+                        continue
+                    x, y = coordinates_for_point
+                    if retained_started:
+                        retained_path.lineTo(x, y)
+                    else:
+                        retained_path.moveTo(x, y)
+                        retained_started = True
+                painter.drawPath(retained_path)
+
+        for segment in self._document.segments:
+            previous: tuple[float, float, datetime] | None = None
+            for point in segment.points:
+                coordinates_for_point = coordinate_lookup.get(id(point))
+                if coordinates_for_point is None or point.time is None:
+                    previous = None
+                    continue
+                x, y = coordinates_for_point
+                if previous is not None and point.time > previous[2]:
+                    self._projected_segments.append(
+                        (previous[0], previous[1], previous[2], x, y, point.time)
+                    )
+                previous = (x, y, point.time)
+
         first = self._projected_points[0]
         last = self._projected_points[-1]
         painter.setPen(Qt.PenStyle.NoPen)
@@ -134,19 +220,170 @@ class TrackView(QWidget):
         painter.drawEllipse(int(last[0]) - 4, int(last[1]) - 4, 8, 8)
 
         if self._current_time is not None:
-            timed_points = [
-                (abs((point.time - self._current_time).total_seconds()), x, y)
-                for x, y, point in self._projected_points
-                if point.time is not None
-            ]
-            if timed_points:
-                _, x, y = min(timed_points)
+            marker = self._position_for_time(self._current_time)
+            if marker is not None:
+                x, y = marker
                 painter.setPen(QPen(QColor("#1a202c"), 2))
                 painter.setBrush(QColor("#f6e05e"))
-                painter.drawEllipse(int(x) - 6, int(y) - 6, 12, 12)
+                painter.drawEllipse(int(x) - 9, int(y) - 9, 18, 18)
+                painter.setBrush(QColor("#1a202c"))
+                painter.drawEllipse(int(x) - 2, int(y) - 2, 4, 4)
+
+        if self._tiles_enabled and self._tile_error:
+            painter.setPen(QColor("#9b2c2c"))
+            painter.drawText(
+                self.rect().adjusted(8, 8, -8, -8),
+                Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter,
+                f"Fond OpenStreetMap indisponible : {self._tile_error}",
+            )
+
+    @staticmethod
+    def _world_coordinates(point: GpxPoint) -> tuple[float, float]:
+        longitude = point.longitude
+        latitude = min(max(point.latitude, -85.05112878), 85.05112878)
+        x = 256 * (longitude + 180) / 360
+        latitude_radians = math.radians(latitude)
+        y = 256 * (1 - math.asinh(math.tan(latitude_radians)) / math.pi) / 2
+        return x, y
+
+    def _paint_tiles(self, painter: QPainter, bounds) -> None:
+        if self._view_center is None or self._view_scale is None:
+            return
+        zoom = min(max(round(math.log2(max(self._view_scale, 1e-6))), 0), 19)
+        tiles_per_axis = 1 << zoom
+        world_tile_size = 256 / tiles_per_axis
+        half_world_width = bounds.width() / (2 * self._view_scale)
+        half_world_height = bounds.height() / (2 * self._view_scale)
+        min_x = self._view_center.x() - half_world_width
+        max_x = self._view_center.x() + half_world_width
+        min_y = max(0.0, self._view_center.y() - half_world_height)
+        max_y = min(256.0, self._view_center.y() + half_world_height)
+        start_x = math.floor(min_x / world_tile_size)
+        end_x = math.floor(max_x / world_tile_size)
+        start_y = max(0, math.floor(min_y / world_tile_size))
+        end_y = min(tiles_per_axis - 1, math.floor(max_y / world_tile_size))
+
+        for tile_y in range(start_y, end_y + 1):
+            for unwrapped_x in range(start_x, end_x + 1):
+                tile_x = unwrapped_x % tiles_per_axis
+                key = (zoom, tile_x, tile_y)
+                left, top = _to_screen_world(
+                    unwrapped_x * world_tile_size,
+                    tile_y * world_tile_size,
+                    self._view_center,
+                    self._view_scale,
+                    bounds.center(),
+                )
+                right, bottom = _to_screen_world(
+                    (unwrapped_x + 1) * world_tile_size,
+                    (tile_y + 1) * world_tile_size,
+                    self._view_center,
+                    self._view_scale,
+                    bounds.center(),
+                )
+                tile = self._tiles.get(key)
+                target = QRectF(left, top, right - left, bottom - top)
+                if tile is not None:
+                    painter.drawPixmap(target, tile, QRectF(tile.rect()))
+                else:
+                    self._paint_cached_parent_tile(painter, key, target)
+                if tile is None and key not in self._requested_tiles:
+                    self._request_tile(key)
+
+    def _paint_cached_parent_tile(self, painter, key: tuple[int, int, int], target: QRectF) -> bool:
+        zoom, x, y = key
+        for parent_zoom in range(zoom - 1, -1, -1):
+            factor = 1 << (zoom - parent_zoom)
+            parent_key = (parent_zoom, x // factor, y // factor)
+            parent = self._tiles.get(parent_key)
+            if parent is None:
+                continue
+            source_size_x = parent.width() / factor
+            source_size_y = parent.height() / factor
+            source = QRectF(
+                (x % factor) * source_size_x,
+                (y % factor) * source_size_y,
+                source_size_x,
+                source_size_y,
+            )
+            painter.drawPixmap(target, parent, source)
+            return True
+        return False
+
+    def _request_tile(self, key: tuple[int, int, int]) -> None:
+        zoom, x, y = key
+        request = QNetworkRequest(QUrl(f"https://tile.openstreetmap.org/{zoom}/{x}/{y}.png"))
+        request.setHeader(
+            QNetworkRequest.KnownHeaders.UserAgentHeader,
+            "GPX-Tagged-Video/0.1 (desktop map view)",
+        )
+        request.setAttribute(
+            QNetworkRequest.Attribute.CacheLoadControlAttribute,
+            QNetworkRequest.CacheLoadControl.PreferCache,
+        )
+        self._requested_tiles.add(key)
+        reply = self._network.get(request)
+        reply.finished.connect(lambda reply=reply, key=key: self._tile_received(reply, key))
+
+    def _tile_received(self, reply: QNetworkReply, key: tuple[int, int, int]) -> None:
+        self._requested_tiles.discard(key)
+        if reply.error() != QNetworkReply.NetworkError.NoError:
+            self._tile_error = reply.errorString()
+            self.mapError.emit(self._tile_error)
+        else:
+            tile = QPixmap()
+            if tile.loadFromData(bytes(reply.readAll())):
+                self._tiles[key] = tile
+                if len(self._tiles) > 256:
+                    self._tiles.pop(next(iter(self._tiles)))
+                self._tile_error = None
+            else:
+                self._tile_error = "l'image reçue n'est pas valide."
+                self.mapError.emit(self._tile_error)
+        reply.deleteLater()
+        self.update()
+
+    def _position_for_time(self, value: datetime) -> tuple[float, float] | None:
+        if not self._projected_points:
+            return None
+        for x1, y1, time1, x2, y2, time2 in self._projected_segments:
+            if time1 <= value <= time2:
+                ratio = (value - time1).total_seconds() / (time2 - time1).total_seconds()
+                return (x1 + (x2 - x1) * ratio, y1 + (y2 - y1) * ratio)
+        timed = [
+            (abs((point.time - value).total_seconds()), x, y)
+            for x, y, point in self._projected_points
+            if point.time is not None
+        ]
+        if timed:
+            _, x, y = min(timed)
+            return x, y
+        return None
 
     def mousePressEvent(self, event) -> None:
+        if (
+            event.button() in (Qt.MouseButton.MiddleButton, Qt.MouseButton.RightButton)
+            and self._view_center is not None
+        ):
+            self._panning = True
+            self._drag_position = event.position()
+            self._pan_center = QPointF(self._view_center)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
         if event.button() == Qt.MouseButton.LeftButton and self._projected_points:
+            if self._current_time is not None:
+                marker = self._position_for_time(self._current_time)
+                if (
+                    marker is not None
+                    and math.hypot(
+                        marker[0] - event.position().x(), marker[1] - event.position().y()
+                    )
+                    <= 14
+                ):
+                    self._dragging_marker = True
+                    event.accept()
+                    return
             _, _, point = min(
                 self._projected_points,
                 key=lambda projected: (
@@ -157,6 +394,75 @@ class TrackView(QWidget):
             if point.time is not None:
                 self.pointSelected.emit(point.time)
         super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._dragging_marker:
+            value = self._time_for_position(event.position())
+            if value is not None:
+                self.pointSelected.emit(value)
+            event.accept()
+            return
+        if self._panning and self._view_scale is not None:
+            delta = event.position() - self._drag_position
+            self._view_center = QPointF(
+                self._pan_center.x() - delta.x() / self._view_scale,
+                self._pan_center.y() - delta.y() / self._view_scale,
+            )
+            self.update()
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._dragging_marker = False
+        if event.button() in (Qt.MouseButton.MiddleButton, Qt.MouseButton.RightButton):
+            self._panning = False
+            self.unsetCursor()
+        super().mouseReleaseEvent(event)
+
+    def wheelEvent(self, event) -> None:
+        if self._view_center is None or self._view_scale is None:
+            return
+        bounds = self.rect().adjusted(16, 16, -16, -16)
+        cursor = event.position()
+        world_x = self._view_center.x() + (cursor.x() - bounds.center().x()) / self._view_scale
+        world_y = self._view_center.y() + (cursor.y() - bounds.center().y()) / self._view_scale
+        new_scale = min(max(self._view_scale * (1.2 ** (event.angleDelta().y() / 120)), 1e-3), 1e7)
+        self._view_center = QPointF(
+            world_x - (cursor.x() - bounds.center().x()) / new_scale,
+            world_y - (cursor.y() - bounds.center().y()) / new_scale,
+        )
+        self._view_scale = new_scale
+        self.update()
+        event.accept()
+
+    def _time_for_position(self, position: QPointF) -> datetime | None:
+        if not self._projected_segments:
+            points = [
+                (math.hypot(x - position.x(), y - position.y()), point.time)
+                for x, y, point in self._projected_points
+                if point.time is not None
+            ]
+            return min(points, key=lambda item: item[0])[1] if points else None
+        nearest: tuple[float, datetime] | None = None
+        for x1, y1, time1, x2, y2, time2 in self._projected_segments:
+            dx, dy = x2 - x1, y2 - y1
+            length_squared = dx * dx + dy * dy
+            ratio = (
+                0.0
+                if length_squared == 0
+                else min(
+                    max(((position.x() - x1) * dx + (position.y() - y1) * dy) / length_squared, 0),
+                    1,
+                )
+            )
+            x, y = x1 + ratio * dx, y1 + ratio * dy
+            distance = math.hypot(x - position.x(), y - position.y())
+            value = time1 + (time2 - time1) * ratio
+            if nearest is None or distance < nearest[0]:
+                nearest = (distance, value)
+        return nearest[1] if nearest is not None else None
 
 
 class EditorWindow(QMainWindow):
@@ -171,6 +477,7 @@ class EditorWindow(QMainWindow):
         self.range_pair: RangePair | None = None
         self.gpx_time_start: datetime | None = None
         self.gpx_time_end: datetime | None = None
+        self._target_video_position_milliseconds = 0
 
         self.player = QMediaPlayer(self)
         self.audio_output = QAudioOutput(self)
@@ -188,8 +495,21 @@ class EditorWindow(QMainWindow):
         self.warnings.setMaximumHeight(90)
         self.warnings.setPlaceholderText("Les avertissements de fichiers apparaîtront ici.")
         self.track_view = TrackView()
+        self.basemap_checkbox = QCheckBox(
+            "Afficher OpenStreetMap (internet ; zone consultée transmise)"
+        )
+        self.map_attribution = QLabel(
+            '<a href="https://www.openstreetmap.org/copyright">'
+            "© OpenStreetMap contributors · données sous licence ODbL 1.0</a>"
+        )
+        self.map_attribution.setOpenExternalLinks(True)
+        self.map_navigation_hint = QLabel(
+            "Molette : zoom · bouton droit/milieu : déplacer · glisser le marqueur : naviguer"
+        )
 
         self.play_button = QPushButton("Lire")
+        self.previous_frame_button = QPushButton("Image précédente")
+        self.next_frame_button = QPushButton("Image suivante")
         self.position_slider = QSlider(Qt.Orientation.Horizontal)
         self.position_label = QLabel("00:00.000 / 00:00.000")
 
@@ -233,6 +553,8 @@ class EditorWindow(QMainWindow):
         video_column.addWidget(self.video_widget, 1)
         player_controls = QHBoxLayout()
         player_controls.addWidget(self.play_button)
+        player_controls.addWidget(self.previous_frame_button)
+        player_controls.addWidget(self.next_frame_button)
         player_controls.addWidget(self.position_slider, 1)
         player_controls.addWidget(self.position_label)
         video_column.addLayout(player_controls)
@@ -240,7 +562,9 @@ class EditorWindow(QMainWindow):
         video_column.addWidget(self.video_metadata_label)
 
         track_column = QVBoxLayout()
-        track_column.addWidget(QLabel("Trace GPX (affichage local, sans fond de carte)"))
+        track_column.addWidget(self.basemap_checkbox)
+        track_column.addWidget(self.map_attribution)
+        track_column.addWidget(self.map_navigation_hint)
         track_column.addWidget(self.track_view, 1)
         track_column.addWidget(self.gpx_path_label)
         track_column.addWidget(self.gpx_metadata_label)
@@ -269,15 +593,23 @@ class EditorWindow(QMainWindow):
         self.open_video_button.clicked.connect(self._choose_video)
         self.open_gpx_button.clicked.connect(self._choose_gpx)
         self.play_button.clicked.connect(self._toggle_playback)
+        self.previous_frame_button.clicked.connect(lambda: self.step_video_frame(-1))
+        self.next_frame_button.clicked.connect(lambda: self.step_video_frame(1))
         self.associate_button.clicked.connect(self._associate_from_controls)
         self.summary_button.clicked.connect(self._show_summary)
         self.export_button.clicked.connect(self._choose_export_destination)
-        self.position_slider.sliderMoved.connect(self.player.setPosition)
+        self.position_slider.sliderMoved.connect(
+            lambda milliseconds: self.seek_video(milliseconds / 1000)
+        )
         self.player.positionChanged.connect(self._position_changed)
         self.player.durationChanged.connect(self._player_duration_changed)
         self.player.playbackStateChanged.connect(self._playback_state_changed)
         self.player.errorOccurred.connect(self._media_error)
         self.track_view.pointSelected.connect(self._select_gpx_time)
+        self.track_view.mapError.connect(
+            lambda message: self.status_label.setText(f"Fond de carte : {message}")
+        )
+        self.basemap_checkbox.toggled.connect(self.track_view.set_tiles_enabled)
 
     def load_video(self, path: str | Path) -> VideoMetadata:
         source = Path(path).expanduser()
@@ -285,6 +617,7 @@ class EditorWindow(QMainWindow):
             raise ValueError("Choisissez un fichier vidéo MP4.")
         metadata = probe_video(source)
         self.video_metadata = metadata
+        self._target_video_position_milliseconds = 0
         self.video_path_label.setText(f"Vidéo : {metadata.path}")
         self.video_metadata_label.setText(
             "Durée : "
@@ -336,20 +669,74 @@ class EditorWindow(QMainWindow):
         self.range_summary.setText(self._summary_text())
         self.summary_button.setEnabled(True)
         self.export_button.setEnabled(True)
+        self.track_view.set_range_pair(self.range_pair)
         self._update_track_marker(self.player.position())
         self.status_label.setText("Plages associées.")
         return self.range_pair
+
+    def seek_video(self, seconds: float) -> float:
+        """Seek to a video time, clamped to the measured or player duration."""
+        if not math.isfinite(seconds):
+            raise ValueError("La position vidéo doit être une valeur finie.")
+        duration = (
+            self.video_metadata.duration_seconds
+            if self.video_metadata is not None and self.video_metadata.duration_seconds is not None
+            else self.player.duration() / 1000
+        )
+        clamped = min(max(float(seconds), 0.0), max(float(duration), 0.0))
+        self._target_video_position_milliseconds = round(clamped * 1000)
+        self.player.setPosition(self._target_video_position_milliseconds)
+        self._update_track_marker(self._target_video_position_milliseconds)
+        return clamped
+
+    def seek_gpx(self, value: datetime) -> float:
+        """Seek the video from an absolute GPX time through the current mapping."""
+        video_time = self.video_time_for_gpx(value)
+        self._target_video_position_milliseconds = round(video_time * 1000)
+        self.player.setPosition(self._target_video_position_milliseconds)
+        self._update_track_marker(self._target_video_position_milliseconds)
+        return video_time
+
+    def step_video_frame(self, direction: int = 1) -> float:
+        """Move exactly one estimated frame, using the measured frame rate."""
+        if direction not in (-1, 1):
+            raise ValueError("La direction doit être -1 ou 1.")
+        frame_rate = None
+        if self.video_metadata is not None:
+            frame_rate = (
+                self.video_metadata.average_frame_rate or self.video_metadata.nominal_frame_rate
+            )
+        step = 1 / float(frame_rate) if frame_rate is not None else 1 / 30
+        return self.seek_video(self._target_video_position_milliseconds / 1000 + direction * step)
 
     def mapping_for_current_range(self) -> RangeMapping:
         if self.range_editor is None or self.range_pair is None:
             raise RangeError("Aucune plage associée n'est disponible.")
         return self.range_editor.mapping_for_id(self.range_pair.id)
 
+    def mapping_for_navigation(self) -> RangeMapping:
+        if self.range_pair is not None:
+            return self.mapping_for_current_range()
+        if (
+            self.video_metadata is None
+            or self.video_metadata.duration_seconds is None
+            or self.gpx_time_start is None
+            or self.gpx_time_end is None
+        ):
+            raise RangeError("Chargez une vidéo mesurable et une trace GPX horodatée.")
+        return RangeMapping(
+            RangePair(
+                "full-preview",
+                VideoRange(0.0, self.video_metadata.duration_seconds),
+                GpxRange(self.gpx_time_start, self.gpx_time_end),
+            )
+        )
+
     def video_time_for_gpx(self, value: datetime) -> float:
-        return self.mapping_for_current_range().gpx_to_video(value)
+        return self.mapping_for_navigation().gpx_to_video(value)
 
     def gpx_time_for_video(self, value: float) -> datetime:
-        return self.mapping_for_current_range().video_to_gpx(value)
+        return self.mapping_for_navigation().video_to_gpx(value)
 
     def summary_text(self) -> str:
         if self.range_pair is None or self.video_metadata is None:
@@ -417,6 +804,7 @@ class EditorWindow(QMainWindow):
             )
             self.range_pair = None
             self.range_summary.setText("Aucune plage associée.")
+            self.track_view.set_range_pair(None)
             self.associate_button.setEnabled(True)
             self.summary_button.setEnabled(False)
             self.export_button.setEnabled(False)
@@ -426,6 +814,7 @@ class EditorWindow(QMainWindow):
             self.associate_button.setEnabled(False)
             self.summary_button.setEnabled(False)
             self.export_button.setEnabled(False)
+        self._update_track_marker(self.player.position())
 
     def _selected_video_range(self) -> VideoRange:
         return VideoRange(self.video_start.value(), self.video_end.value())
@@ -446,6 +835,10 @@ class EditorWindow(QMainWindow):
         self.warnings.setPlainText("\n".join(current))
 
     def _position_changed(self, position: int) -> None:
+        if position != 0 or self._target_video_position_milliseconds == 0:
+            self._target_video_position_milliseconds = position
+        else:
+            position = self._target_video_position_milliseconds
         self.position_slider.setValue(position)
         duration = self.player.duration()
         self.position_label.setText(
@@ -457,25 +850,23 @@ class EditorWindow(QMainWindow):
         self.position_slider.setRange(0, max(0, duration))
 
     def _update_track_marker(self, position_milliseconds: int) -> None:
-        if self.range_pair is None:
+        try:
+            mapping = self.mapping_for_navigation()
+        except RangeError:
             self.track_view.set_current_time(None)
             return
         video_time = position_milliseconds / 1000
-        if self.range_pair.video.start <= video_time <= self.range_pair.video.end:
-            self.track_view.set_current_time(self.gpx_time_for_video(video_time))
+        if mapping.pair.video.start <= video_time <= mapping.pair.video.end:
+            self.track_view.set_current_time(mapping.video_to_gpx(video_time))
         else:
             self.track_view.set_current_time(None)
 
     def _select_gpx_time(self, value: datetime) -> None:
-        if self.range_pair is None:
-            self.status_label.setText("Associez une plage avant de naviguer depuis la trace.")
-            return
         try:
-            video_time = self.video_time_for_gpx(value)
+            self.seek_gpx(value)
         except RangeError as error:
             self.status_label.setText(str(error))
             return
-        self.player.setPosition(round(video_time * 1000))
 
     def _toggle_playback(self) -> None:
         if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
@@ -627,3 +1018,16 @@ def _format_gpx_duration(document: GpxDocument) -> str:
 
 def _format_datetime(value: datetime) -> str:
     return value.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _to_screen_world(
+    x: float,
+    y: float,
+    center: QPointF,
+    scale: float,
+    screen_center: QPointF,
+) -> tuple[float, float]:
+    return (
+        screen_center.x() + (x - center.x()) * scale,
+        screen_center.y() + (y - center.y()) * scale,
+    )

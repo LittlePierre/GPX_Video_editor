@@ -75,15 +75,47 @@ Lancez `gpx-video-editor`, ouvrez une vidéo MP4 et une trace GPX, puis définis
 les bornes en secondes dans les champs de sélection. Les temps GPX sont relatifs au
 premier point. « Associer les plages » valide les bornes ; le récapitulatif montre
 les deux durées et leur écart. La vidéo et la trace sont affichées côte à côte,
-avec un tracé GPX local sans tuiles réseau. Pendant la lecture, le marqueur suit la
-correspondance linéaire ; cliquer sur un point de la trace déplace le lecteur si ce
-point appartient à la plage associée.
+avec un tracé GPX utilisable hors connexion. Avant l'association d'une plage, le
+marqueur suit la correspondance linéaire entre la durée complète de la vidéo et celle
+de la trace ; après association, il suit la plage sélectionnée.
 
 « Exporter la vidéo MP4 » réencode la plage en H.264/AAC, vérifie les métadonnées,
 la durée (tolérance de ±0,50 s) et le décodage complet avant de publier le fichier.
 Les sources ne sont pas modifiées et un fichier de destination existant demande
 confirmation. Cette première étape exporte uniquement la vidéo ; l'export GPX sera
 implémenté à l'étape 8.
+
+## Navigation synchronisée
+
+La barre temporelle permet de déplacer la lecture et les boutons « Image précédente »
+et « Image suivante » avancent d'une frame selon le taux mesuré, avec une durée
+de repli à 30 i/s si le taux est indisponible. Les positions sont limitées aux
+bornes de la vidéo.
+
+Après association, cliquer sur un point GPX déplace le lecteur selon la correspondance
+linéaire de la plage. Si le point dépasse les bornes GPX associées, l'application
+refuse la navigation et affiche l'action à entreprendre. Pendant la lecture, la carte
+affiche le marqueur courant ; les points retenus sont surlignés en orange et le tracé
+complet reste visible pour distinguer clairement les passages conservés des passages
+hors plage.
+
+Le marqueur courant peut être glissé le long de la trace pour déplacer la vidéo. La
+molette zoome autour du curseur ; le bouton droit ou le bouton milieu déplace la vue.
+La case « Afficher OpenStreetMap » active explicitement les requêtes réseau vers le
+service public de tuiles ; elle est désactivée par défaut. Seules les tuiles de la
+zone affichée sont demandées, pas le fichier GPX, mais le fournisseur peut déduire
+la zone consultée. Les tuiles sont mises en cache localement. Les données OSM sont
+libres sous conditions, mais le serveur public n'est pas une API gratuite garantie :
+il est sans SLA, peut limiter ou refuser les requêtes et impose sa
+[politique d'utilisation des tuiles](https://operations.osmfoundation.org/policies/tiles/).
+Pour une diffusion à grande échelle, il faudra choisir un fournisseur approprié ou
+héberger ses propres tuiles.
+Attribution : © OpenStreetMap contributors, données sous licence ODbL 1.0 (ce n'est
+pas une licence « sans droits » : attribution et obligations de partage à l'identique
+peuvent s'appliquer). Le tracé reste visible si le réseau ou le service de tuiles est
+indisponible. Les tuiles sont dessinées avec leurs coordonnées fractionnaires pour
+rester alignées sur la projection du tracé ; pendant un changement de zoom, une tuile
+parente en cache sert de fond provisoire jusqu'à l'arrivée de la tuile demandée.
 
 ## Licences des dépendances principales
 

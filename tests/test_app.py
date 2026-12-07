@@ -1,8 +1,11 @@
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QMouseEvent, QPixmap, QWheelEvent
 
 from gpx_video_editor import __version__
 from gpx_video_editor.app import create_main_window
@@ -47,6 +50,23 @@ def create_gpx(path: Path) -> Path:
     return path
 
 
+def mouse_event(
+    event_type: QEvent.Type,
+    position: QPointF,
+    button: Qt.MouseButton,
+    buttons: Qt.MouseButton,
+) -> QMouseEvent:
+    return QMouseEvent(
+        event_type,
+        position,
+        position,
+        position,
+        button,
+        buttons,
+        Qt.KeyboardModifier.NoModifier,
+    )
+
+
 def test_package_imports():
     assert __version__ == "0.1.0"
 
@@ -81,4 +101,204 @@ def test_loads_media_associates_range_and_maps_both_directions(qapp, tmp_path):
     assert window.gpx_time_for_video(0.7) == pair.gpx.start + timedelta(seconds=0.5)
     assert window.video_time_for_gpx(pair.gpx.start + timedelta(seconds=0.5)) == pytest.approx(0.7)
     assert "Écart GPX − vidéo" in window.summary_text()
+    window.close()
+
+
+def test_navigation_can_seek_and_step_by_frame(qapp, tmp_path):
+    assert qapp is not None
+    video_path = create_video(tmp_path / "navigation.mp4")
+    gpx_path = create_gpx(tmp_path / "navigation.gpx")
+    window = create_main_window()
+
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    window.video_start.setValue(0.2)
+    window.video_end.setValue(1.2)
+    window.gpx_start.setValue(0.2)
+    window.gpx_end.setValue(1.2)
+    pair = window.associate_range()
+
+    assert window.seek_video(0.2) == pytest.approx(0.2)
+    assert window.seek_video(-1) == pytest.approx(0.0)
+    assert window.seek_video(99) <= window.video_metadata.duration_seconds
+    assert window.seek_gpx(pair.gpx.start) == pytest.approx(0.2)
+    assert window._target_video_position_milliseconds == 200
+
+    frame_step = window.step_video_frame(1)
+    assert frame_step == pytest.approx(0.3)
+    assert window.step_video_frame(-1) == pytest.approx(0.2)
+    window.close()
+
+
+def test_full_trace_marker_is_available_before_associating_a_range(qapp, tmp_path):
+    video_path = create_video(tmp_path / "aperçu-complet.mp4")
+    gpx_path = create_gpx(tmp_path / "aperçu-complet.gpx")
+    window = create_main_window()
+    window.load_video(video_path)
+    document = window.load_gpx(gpx_path)
+    qapp.processEvents()
+
+    assert window.range_pair is None
+    assert window.track_view._current_time == document.points[0].time
+    window.seek_video(0.5)
+    assert window.track_view._current_time == document.points[0].time + timedelta(seconds=0.5)
+    window._position_changed(0)
+    assert window.track_view._current_time == document.points[0].time + timedelta(seconds=0.5)
+    window._select_gpx_time(document.points[3].time)
+    assert window._target_video_position_milliseconds == 1500
+    window.close()
+
+
+def test_track_marker_can_be_dragged_to_seek_video(qapp, tmp_path):
+    video_path = create_video(tmp_path / "marqueur.mp4")
+    gpx_path = create_gpx(tmp_path / "marqueur.gpx")
+    window = create_main_window()
+    window.resize(1100, 750)
+    window.show()
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    window.video_start.setValue(0.2)
+    window.video_end.setValue(1.2)
+    window.gpx_start.setValue(0.2)
+    window.gpx_end.setValue(1.2)
+    pair = window.associate_range()
+    window.seek_gpx(pair.gpx.start + timedelta(seconds=0.25))
+    qapp.processEvents()
+
+    view = window.track_view
+    marker = view._position_for_time(pair.gpx.start + timedelta(seconds=0.25))
+    target = next(
+        (x, y)
+        for x, y, point in view._projected_points
+        if point.time == pair.gpx.start + timedelta(seconds=0.8)
+    )
+    assert marker is not None
+    press = mouse_event(
+        QEvent.Type.MouseButtonPress,
+        QPointF(*marker),
+        Qt.MouseButton.LeftButton,
+        Qt.MouseButton.LeftButton,
+    )
+    move = mouse_event(
+        QEvent.Type.MouseMove,
+        QPointF(*target),
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.LeftButton,
+    )
+    release = mouse_event(
+        QEvent.Type.MouseButtonRelease,
+        QPointF(*target),
+        Qt.MouseButton.LeftButton,
+        Qt.MouseButton.NoButton,
+    )
+    view.mousePressEvent(press)
+    view.mouseMoveEvent(move)
+    view.mouseReleaseEvent(release)
+
+    assert window._target_video_position_milliseconds == 1000
+    assert view._current_time == pair.gpx.start + timedelta(seconds=0.8)
+    window.close()
+
+
+def test_track_view_supports_zoom_and_pan_and_osm_is_opt_in(qapp):
+    assert qapp is not None
+    window = create_main_window()
+    view = window.track_view
+    assert not window.basemap_checkbox.isChecked()
+    assert not view._tiles_enabled
+    assert "ODbL" in window.map_attribution.text()
+
+    view._view_center = QPointF(100, 100)
+    view._view_scale = 10
+    wheel = QWheelEvent(
+        QPointF(200, 150),
+        QPointF(200, 150),
+        QPoint(),
+        QPoint(0, 120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.ScrollUpdate,
+        False,
+    )
+    view.wheelEvent(wheel)
+    assert view._view_scale == pytest.approx(12)
+
+    center_before = QPointF(view._view_center)
+    press = mouse_event(
+        QEvent.Type.MouseButtonPress,
+        QPointF(200, 150),
+        Qt.MouseButton.RightButton,
+        Qt.MouseButton.RightButton,
+    )
+    move = mouse_event(
+        QEvent.Type.MouseMove,
+        QPointF(220, 160),
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.RightButton,
+    )
+    release = mouse_event(
+        QEvent.Type.MouseButtonRelease,
+        QPointF(220, 160),
+        Qt.MouseButton.RightButton,
+        Qt.MouseButton.NoButton,
+    )
+    view.mousePressEvent(press)
+    view.mouseMoveEvent(move)
+    view.mouseReleaseEvent(release)
+    assert view._view_center != center_before
+    window.close()
+
+
+def test_track_view_projects_northward_points_above_southward_points(qapp, tmp_path):
+    assert qapp is not None
+    window = create_main_window()
+    window.resize(320, 240)
+    window.track_view.resize(320, 240)
+    window.load_gpx(create_gpx(tmp_path / "orientation.gpx"))
+    window.show()
+    qapp.processEvents()
+
+    projected_y = {point.latitude: y for _, y, point in window.track_view._projected_points}
+
+    assert projected_y[45.000004] < projected_y[45.0]
+    window.close()
+
+
+def test_tile_rendering_preserves_fractional_edges_and_uses_cached_parent(qapp, monkeypatch):
+    assert qapp is not None
+    window = create_main_window()
+    view = window.track_view
+    view.resize(320, 240)
+    view._view_center = QPointF(128, 128)
+    view._view_scale = 2.5
+    view._tiles[(0, 0, 0)] = QPixmap(256, 256)
+    requested = []
+    monkeypatch.setattr(view, "_request_tile", requested.append)
+    painter = Mock()
+    bounds = view.rect().adjusted(16, 16, -16, -16)
+
+    view._paint_tiles(painter, bounds)
+
+    calls = painter.drawPixmap.call_args_list
+    assert len(calls) == 4
+    assert all(isinstance(call.args[0], QRectF) for call in calls)
+    assert all(call.args[0].height() > 0 for call in calls)
+    assert calls[0].args[0].y() < calls[2].args[0].y()
+    source_rectangles = {
+        (call.args[2].x(), call.args[2].y(), call.args[2].width(), call.args[2].height())
+        for call in calls
+    }
+    assert source_rectangles == {
+        (0.0, 0.0, 128.0, 128.0),
+        (128.0, 0.0, 128.0, 128.0),
+        (0.0, 128.0, 128.0, 128.0),
+        (128.0, 128.0, 128.0, 128.0),
+    }
+    destinations = [call.args[0] for call in calls]
+    top_y = min(rect.y() for rect in destinations)
+    top_row = sorted(
+        (rect for rect in destinations if rect.y() == top_y), key=lambda rect: rect.x()
+    )
+    assert top_row[0].right() == top_row[1].left()
+    assert set(requested) == {(1, 0, 0), (1, 1, 0), (1, 0, 1), (1, 1, 1)}
     window.close()
