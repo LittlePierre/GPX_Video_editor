@@ -45,16 +45,19 @@ Dernière mise à jour : 2026-12-07
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-gpx-video-editor
-python -m pytest
-ruff check .
-python -m build
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/gpx-video-editor
+.venv/bin/python -m pytest
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python -m build
 ```
 
-Le test de fenêtre utilise automatiquement le backend Qt `offscreen`, ce qui permet son exécution sans écran graphique. Pour ouvrir l'application, une session de bureau avec support Qt est nécessaire.
+Toutes les commandes ci-dessus utilisent explicitement `.venv` depuis la racine du
+dépôt, sans activation préalable. Le test de fenêtre sélectionne automatiquement
+le backend Qt `offscreen`, ce qui permet son exécution sans écran graphique. Pour
+ouvrir l'application, une session de bureau avec support Qt est nécessaire.
 
 ## Vérifications d'environnement
 

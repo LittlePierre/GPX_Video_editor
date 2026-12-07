@@ -20,32 +20,45 @@ installé.
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e ".[dev]"
 ```
 
-## Commandes
+## Lancer l'application et les tests
+
+Depuis la racine du dépôt, utilisez les exécutables de `.venv` directement :
 
 ```bash
-gpx-video-editor        # lancer l'application
-python -m gpx_video_editor
-python -m pytest        # tests automatisés
-ruff check .            # lint
-ruff format --check .   # vérifier le formatage
-python -m build         # construire les distributions
+.venv/bin/gpx-video-editor
+.venv/bin/python -m gpx_video_editor  # autre façon de lancer l'application
+.venv/bin/python -m pytest           # tests automatisés
+.venv/bin/python -m pytest tests/test_app.py  # tests de l'interface
+.venv/bin/ruff check .               # lint
+.venv/bin/ruff format --check .      # vérifier le formatage
+.venv/bin/python -m build            # construire les distributions
 ffmpeg -version
 ffprobe -version
 ffmpeg -L               # consulter les licences activées dans ce build
 ```
 
-Les tests Qt tournent avec le backend `offscreen` et n'ont pas besoin d'un affichage graphique.
+Les tests Qt sélectionnent automatiquement le backend `offscreen` et n'ont pas
+besoin d'un affichage graphique. L'application, elle, nécessite une session
+graphique Qt.
+
+Il est aussi possible d'activer l'environnement avant d'utiliser les commandes
+habituelles :
+
+```bash
+source .venv/bin/activate
+gpx-video-editor
+python -m pytest
+```
 
 ## Analyse des vidéos
 
 Le service `gpx_video_editor.media_probe.probe_video(path)` utilise `ffprobe` pour lire le codec, la résolution, les fréquences d'images et le nombre d'images s'ils sont disponibles. La durée est calculée à partir des PTS et durées de paquets vidéo, sans décoder la vidéo ni se fier à la durée du conteneur. Les métadonnées absentes sont signalées dans `VideoMetadata.warnings`; un chemin absent ou un fichier illisible produit une erreur explicite.
 
-Les tests ciblés s'exécutent avec `python -m pytest tests/test_media_probe.py`. Ils incluent l'échantillon local et créent des médias synthétiques temporaires pour les cas limites.
+Les tests ciblés s'exécutent avec `.venv/bin/python -m pytest tests/test_media_probe.py`. Ils incluent l'échantillon local et créent des médias synthétiques temporaires pour les cas limites.
 
 ## Analyse des traces GPX
 
@@ -57,7 +70,7 @@ tels que les points sans temps, les horodatages dupliqués ou décroissants, les
 coordonnées invalides et les segments vides, sont ajoutés aux avertissements du
 document.
 
-Les tests ciblés s'exécutent avec `python -m pytest tests/test_gpx_io.py`. Ils couvrent
+Les tests ciblés s'exécutent avec `.venv/bin/python -m pytest tests/test_gpx_io.py`. Ils couvrent
 les deux traces d'exemple, les namespaces préfixés, les extensions inconnues, les
 chemins avec caractères accentués et les GPX synthétiques invalides.
 
@@ -71,7 +84,7 @@ linéairement les bornes vidéo et GPX et expose leur écart de durée.
 
 ## Premier parcours vertical
 
-Lancez `gpx-video-editor`, ouvrez une vidéo MP4 et une trace GPX, puis définissez
+Lancez `.venv/bin/gpx-video-editor`, ouvrez une vidéo MP4 et une trace GPX, puis définissez
 les bornes en secondes dans les champs de sélection. Les temps GPX sont relatifs au
 premier point. « Associer les plages » valide les bornes ; le récapitulatif montre
 les deux durées et leur écart. La vidéo et la trace sont affichées côte à côte,

@@ -441,19 +441,25 @@ Puis charger le GPX exporté dans les tests XML/GPX et vérifier :
 
 ## 12. Commandes prévues
 
-À adapter au fichier de dépendances final :
+Depuis la racine du dépôt, ces commandes utilisent explicitement l'environnement
+virtuel `.venv` :
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[dev]"
-python -m pytest
-python -m pytest tests/unit/test_gpx_io.py
-python -m pytest tests/integration/test_export_pipeline.py
-python -m gpx_video_editor
+.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/gpx-video-editor
+.venv/bin/python -m gpx_video_editor
+.venv/bin/python -m pytest
+.venv/bin/python -m pytest tests/test_gpx_io.py
+.venv/bin/python -m pytest tests/test_app.py
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python -m build
 ```
 
-Ajouter les commandes FFmpeg manuelles reproduisant les cas de coupe et les commandes de build uniquement après choix de l'outil de packaging.
+Les tests Qt configurent automatiquement le backend `offscreen`. Pour lancer les
+commandes sans préfixer `.venv/bin/`, activer d'abord l'environnement avec
+`source .venv/bin/activate`.
 
 ## 13. Points bloquants à trancher avant l'implémentation
 
