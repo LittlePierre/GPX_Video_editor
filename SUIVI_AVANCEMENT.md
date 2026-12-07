@@ -4,23 +4,21 @@ Dernière mise à jour : 2026-12-07
 
 ## État général
 
-- **Étape en cours :** Étape 3 - Modèle des plages.
-- **Avancement :** Étapes 0 et 1 terminées et vérifiées.
-- **Étape 2 terminée :** parsing GPX robuste.
-- **Étape 3 terminée :** modèle des plages, validation, correspondance linéaire et historique.
-- **Étapes 4 à 10 :** non commencées.
-- **Dépôt Git :** changements de l'étape 3 commités localement, aucun push effectué.
+- **Avancement :** Étapes 0 à 4 terminées et vérifiées.
+- **Prochaine étape :** Étape 5 - Navigation synchronisée.
+- **Étapes 5 à 10 :** non commencées.
+- **Dépôt Git :** étape 3 commitée localement ; changements des étapes 3 et 4 non commités ; aucun push effectué.
 
 ## Décisions de l'étape 0
 
 - Nom de distribution : `gpx-tagged-video`.
 - Module Python et commande : `gpx_video_editor` et `gpx-video-editor`.
 - Version minimale Python : 3.12, correspondant à l'interpréteur disponible.
-- Interface : PySide6 Essentials (API PySide6) ; XML/GPX : lxml.
+- Interface et lecteur : PySide6 Essentials/Qt Multimedia (Addons) ; XML/GPX : lxml.
 - Outils de développement : pytest, Ruff et `python -m build`.
 - Dépendances natives externes : FFmpeg et ffprobe ; versions vérifiées localement ci-dessous.
-- Versions fixées dans `pyproject.toml` : PySide6-Essentials 6.12.1, lxml 6.2.1, pytest 8.4.2, Ruff 0.17.6, build 1.6.1 et setuptools 80.10.2.
-- Licences relevées : lxml BSD-3-Clause ; pytest, Ruff, build et setuptools MIT ; PySide6 Essentials et Shiboken sous LGPLv3/GPLv3 ou licence commerciale Qt. Examiner les obligations applicables avant redistribution.
+- Versions fixées dans `pyproject.toml` : PySide6-Addons et Essentials 6.12.1, lxml 6.2.1, pytest 8.4.2, Ruff 0.17.6, build 1.6.1 et setuptools 80.10.2.
+- Licences relevées : lxml BSD-3-Clause ; pytest, Ruff, build et setuptools MIT ; PySide6 Addons/Essentials et Shiboken sous LGPLv3/GPLv3 ou licence commerciale Qt. Examiner les obligations applicables avant redistribution.
 - Les fichiers `example/`, `track/` et `vangestelonlineDOC/` sont des ressources existantes et ne sont pas modifiés.
 
 ## Livrables réalisés
@@ -37,6 +35,8 @@ Dernière mise à jour : 2026-12-07
 - [x] Étape 2 : parsing GPX robuste namespace-aware.
 - [x] Étape 3 : modèle des plages, validation, correspondance linéaire et annulation/rétablissement.
 - [x] Tests sur l'échantillon MP4, chemin accentué, fichier absent/invalide, média sans vidéo, durée indéterminée et ffprobe absent.
+- [x] Identifiants uniques pour les plages associées, avec test de non-régression.
+- [x] Étape 4 : lecture vidéo, visualisation GPX locale, association des plages, synchronisation d'aperçu, récapitulatif et export MP4 vérifié.
 
 ## Commandes d'installation et d'utilisation
 
@@ -60,8 +60,8 @@ Constat initial au 2026-12-06 :
 - Python : 3.12.3.
 - FFmpeg : 6.1.1.
 - ffprobe : 6.1.1.
-- `.venv` : PySide6-Essentials 6.12.1, lxml 6.2.1, pytest 8.4.2, Ruff 0.17.6, build 1.6.1.
-- Le paquet PySide6 complet ajoute les modules Addons/WebEngine non requis à ce stade ; Essentials est utilisé pour limiter les dépendances.
+- `.venv` : PySide6-Addons/Essentials 6.12.1, lxml 6.2.1, pytest 8.4.2, Ruff 0.17.6, build 1.6.1.
+- Qt Multimedia nécessite PySide6-Addons ; Qt WebEngine reste exclu.
 
 Résultats :
 
@@ -83,7 +83,7 @@ Résultats :
 
 ## Suite
 
-Étape suivante : premier parcours vertical (Étape 4).
+Étape suivante : navigation synchronisée (Étape 5).
 
 ## Étape 2 - Parsing GPX
 
@@ -106,3 +106,25 @@ Résultats :
 - Historique borné pour création, modification, suppression et réordonnancement.
 - Nouveaux exemples vérifiés : deux MP4 1920 × 1080 à 60000/1001 i/s, durée 104.8047 s,
   et le GPX `Gravel_le_midi.gpx` avec 95 points.
+
+## Étape 4 - Premier parcours vertical
+
+- Interface : `editor_window.py` charge une vidéo MP4 et un GPX, affiche la vidéo avec
+  Qt Multimedia et dessine la trace localement sans fond réseau.
+- Sélection : bornes vidéo en secondes depuis le début du fichier ; bornes GPX en
+  secondes depuis le premier point. Une trace sans au moins deux temps strictement
+  croissants reste visible, mais ne peut pas être associée.
+- Synchronisation initiale : la position vidéo met à jour le marqueur GPX via
+  `RangeMapping` ; cliquer un point de la trace déplace le lecteur si l'instant est
+  dans la plage associée.
+- Récapitulatif : chemins, bornes, durées et écart GPX − vidéo.
+- Export initial : la plage vidéo est réencodée en H.264/AAC vers un MP4 temporaire,
+  inspectée par ffprobe, décodée entièrement par FFmpeg puis publiée seulement après
+  vérification. La tolérance de durée annoncée est ±0,50 s. Les fichiers sources ne
+  sont jamais la destination.
+- Limite de cette étape : l'export GPX n'est pas encore implémenté (étape 8).
+- Dépendance Qt Multimedia : PySide6-Addons 6.12.1 ; Qt WebEngine reste absent.
+- Tests : `python -m pytest -q` — 34 réussis ; `ruff check .` et
+  `ruff format --check .` réussis.
+- Essai avec `FR_Le_petit_Menglonnais.mp4` et son GPX : 1783 s, 1783 points ;
+  plage vidéo/GPX de 4 s exportée en MP4 H.264 de 4 s et vérifiée.

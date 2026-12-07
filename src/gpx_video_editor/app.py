@@ -1,13 +1,12 @@
 import sys
 
-from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtWidgets import QApplication
+
+from gpx_video_editor.editor_window import EditorWindow
 
 
-def create_main_window() -> QMainWindow:
-    window = QMainWindow()
-    window.setWindowTitle("GPX Tagged Video")
-    window.resize(960, 640)
-    return window
+def create_main_window() -> EditorWindow:
+    return EditorWindow()
 
 
 def main() -> int:

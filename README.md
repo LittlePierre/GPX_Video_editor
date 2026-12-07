@@ -1,8 +1,10 @@
 # GPX Tagged Video
 
-Application de bureau locale pour synchroniser une vidéo et une trace GPX. Les
-parsers de métadonnées vidéo (Étape 1) et de trace GPX (Étape 2) sont implémentés ;
-le suivi des étapes est dans [SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
+Application de bureau locale pour synchroniser une vidéo et une trace GPX.
+Les parsers de métadonnées vidéo (Étape 1) et de trace GPX (Étape 2), ainsi que le
+modèle des plages avec validation, correspondance temporelle et historique (Étape 3),
+sont implémentés ; le suivi des étapes est dans
+[SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
 
 ## Prérequis
 
@@ -10,7 +12,9 @@ le suivi des étapes est dans [SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
 - FFmpeg et ffprobe disponibles dans le `PATH`.
 - Une session graphique Qt pour lancer l'application.
 
-Les dépendances Python sont déclarées avec versions fixes dans `pyproject.toml`. PySide6 Essentials fournit les composants Qt utilisés sans installer les modules Qt WebEngine, non requis par le MVP.
+Les dépendances Python sont déclarées avec versions fixes dans `pyproject.toml`.
+PySide6 Addons fournit Qt Multimedia pour la lecture vidéo ; Qt WebEngine n'est pas
+installé.
 
 ## Installation locale
 
@@ -65,9 +69,25 @@ des deux médias, les chevauchements et applique l'annulation/rétablissement au
 créations, modifications, suppressions et réordonnancements. `RangeMapping` relie
 linéairement les bornes vidéo et GPX et expose leur écart de durée.
 
+## Premier parcours vertical
+
+Lancez `gpx-video-editor`, ouvrez une vidéo MP4 et une trace GPX, puis définissez
+les bornes en secondes dans les champs de sélection. Les temps GPX sont relatifs au
+premier point. « Associer les plages » valide les bornes ; le récapitulatif montre
+les deux durées et leur écart. La vidéo et la trace sont affichées côte à côte,
+avec un tracé GPX local sans tuiles réseau. Pendant la lecture, le marqueur suit la
+correspondance linéaire ; cliquer sur un point de la trace déplace le lecteur si ce
+point appartient à la plage associée.
+
+« Exporter la vidéo MP4 » réencode la plage en H.264/AAC, vérifie les métadonnées,
+la durée (tolérance de ±0,50 s) et le décodage complet avant de publier le fichier.
+Les sources ne sont pas modifiées et un fichier de destination existant demande
+confirmation. Cette première étape exporte uniquement la vidéo ; l'export GPX sera
+implémenté à l'étape 8.
+
 ## Licences des dépendances principales
 
-- PySide6 Essentials : LGPLv3/GPLv3 ou licence commerciale Qt ; vérifier les obligations avant toute redistribution.
+- PySide6 Addons et Essentials : LGPLv3/GPLv3 ou licence commerciale Qt ; vérifier les obligations avant toute redistribution.
 - lxml : BSD-3-Clause.
 - pytest : MIT.
 - Ruff : MIT.

@@ -25,7 +25,7 @@ Les données locales ont été inspectées sans modification :
 - FFmpeg, ffprobe, Python 3.12 et lxml sont disponibles dans l'environnement actuel. PySide6, gpxpy, pytest, PyQt6 et Folium ne sont pas encore installés.
 
 Ces mesures sont des données de validation locales, pas des limites imposées à tous les fichiers.
-Après l'initialisation (Étape 0), l'environnement `.venv` utilise Python 3.12.3, PySide6-Essentials 6.12.1, lxml 6.2.1, pytest 8.4.2, Ruff 0.17.6 et build 1.6.1. FFmpeg et ffprobe sont en version 6.1.1.
+Après l'initialisation (Étape 0), l'environnement `.venv` utilise Python 3.12.3, PySide6-Essentials 6.12.1, lxml 6.2.1, pytest 8.4.2, Ruff 0.17.6 et build 1.6.1. PySide6-Addons 6.12.1 a été ajouté à l'étape 4 pour Qt Multimedia. FFmpeg et ffprobe sont en version 6.1.1.
 
 ## 3. Décision technique proposée
 
@@ -46,7 +46,7 @@ Justifications :
 - lxml gère correctement les namespaces XML et les éléments inconnus.
 - Le traçage local évite une dépendance réseau au démarrage.
 
-Les dépendances Python et leurs versions sont inscrites dans `pyproject.toml`. PySide6-Essentials est utilisé plutôt que le paquet PySide6 complet pour éviter l'installation des modules Addons/WebEngine non nécessaires à l'étape de bootstrap.
+Les dépendances Python et leurs versions sont inscrites dans `pyproject.toml`. PySide6-Essentials et PySide6-Addons sont utilisés pour les widgets et Qt Multimedia ; Qt WebEngine n'est pas nécessaire.
 
 ## 4. Architecture cible
 
@@ -225,7 +225,7 @@ Travaux :
 - définir une plage GPX simple ;
 - associer les deux plages ;
 - ouvrir le récapitulatif ;
-- exporter une première sortie.
+- exporter une première sortie vidéo MP4 ; l'export GPX complet reste prévu à l'étape 8.
 
 Tests ciblés :
 

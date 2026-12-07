@@ -105,6 +105,8 @@ class RangeEditor:
 
     def add(self, pair: RangePair) -> RangePair:
         pair = self._normalize_pair(pair)
+        if any(existing.id == pair.id for existing in self._ranges):
+            raise RangeError(f"Une plage associée possède déjà l'identifiant « {pair.id} ».")
         self._validate_pair(pair)
         self._push_undo()
         self._ranges = (*self._ranges, pair)

@@ -77,6 +77,27 @@ def test_rejects_video_and_gpx_overlaps():
     assert editor.ranges == (first,)
 
 
+def test_rejects_duplicate_ids_without_changing_ranges():
+    editor = RangeEditor(video_duration=100, gpx_start=GPX_START, gpx_end=GPX_END)
+    first = editor.create(
+        VideoRange(10, 20),
+        GpxRange(GPX_START, GPX_START + timedelta(seconds=10)),
+    )
+
+    with pytest.raises(RangeError, match="possède déjà l'identifiant"):
+        editor.add(
+            make_pair(
+                first.id,
+                30,
+                40,
+                GPX_START + timedelta(seconds=20),
+                GPX_START + timedelta(seconds=30),
+            )
+        )
+
+    assert editor.ranges == (first,)
+
+
 def test_supports_several_separate_pairs_reordering_and_mapping():
     editor = RangeEditor(video_duration=100, gpx_start=GPX_START, gpx_end=GPX_END)
     first = editor.create(
