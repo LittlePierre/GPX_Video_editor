@@ -43,6 +43,12 @@ doivent être valides, rester dans les limites des sources et ne pas se chevauch
 Le design ne doit donc ni exiger des durées identiques ni modifier la vitesse de
 lecture de la vidéo pour masquer un écart.
 
+Depuis l'étape 6 bis, l'interface fournit deux lignes de temps graduées, des
+repères indépendants pour chaque source, un brouillon visuellement distinct et
+un aperçu global lorsque la lecture sort de l'association sélectionnée. L'action
+facultative de correspondance des durées décrite ci-dessous est une commodité
+d'édition ; elle ne remplace ni ces bornes indépendantes ni la validation métier.
+
 ## Principes de conception
 
 1. **Marquer depuis le contenu.** L’utilisateur navigue, repère un passage et pose
@@ -50,6 +56,8 @@ lecture de la vidéo pour masquer un écart.
    position en valeur numérique.
 2. **Garder les quatre bornes indépendantes.** Chaque média a son propre début et
    sa propre fin ; l’association explicite les relie. Les durées peuvent différer.
+   Une action explicite peut proposer une plage GPX de même durée que la vidéo,
+   sans modifier la plage vidéo ni enregistrer implicitement le brouillon.
 3. **Toujours montrer où l’on se trouve.** La navigation hors plage ne doit pas
    faire disparaître le marqueur GPX. L’interface indique clairement si la
    position courante est dans une association ou dans l’aperçu global.
@@ -103,6 +111,15 @@ une plage déjà sauvegardée.
 
 - Afficher les durées vidéo et GPX calculées, puis l’écart signé (GPX − vidéo)
   près de l’action « Enregistrer l’association ».
+- Proposer « Faire correspondre les durées » comme action facultative : conserver
+  les bornes vidéo et le début GPX courant, puis calculer la fin GPX à partir de la
+  durée vidéo. L'action ne confirme ni n'enregistre le brouillon. Si la durée demandée
+  dépasse la portion GPX disponible, conserver les bornes inchangées et expliquer
+  comment corriger le début GPX ou raccourcir la plage vidéo. Une collision avec une
+  autre plage reste soumise à la validation habituelle.
+- Expliquer que l'égalité des durées ne garantit pas à elle seule une synchronisation
+  exacte des événements : les débuts doivent aussi être repérés correctement et le
+  mapping reste linéaire entre les bornes.
 - Présenter une indication neutre si les durées diffèrent : la correspondance
   des positions est linéaire entre les bornes, mais la vidéo conserve sa vitesse
   normale. Ne pas traiter un écart non nul comme une erreur.
@@ -182,6 +199,9 @@ un libellé, une infobulle ou un numéro de plage.
   exploitable et reliées aux dates UTC des points.
 - Une association mappe linéairement ses bornes vidéo et GPX. L’écart de durée
   est informatif ; aucune égalité de durée n’est requise.
+- L'action facultative « Faire correspondre les durées » garde le début GPX et
+  les bornes vidéo, ajuste uniquement la fin GPX du brouillon et refuse explicitement
+  un résultat hors des limites de la trace.
 - Les limites, durées strictement positives, chevauchements et identifiants
   restent validés par le modèle existant.
 - L’ordre des plages enregistrées reste indépendant de leur ordre temporel.
@@ -220,6 +240,9 @@ un libellé, une infobulle ou un numéro de plage.
    gardent les positions vidéo et GPX cohérentes avec le contexte affiché.
 10. Les parcours existants (plusieurs plages, ordre, annuler/rétablir,
     sauvegarder/rouvrir) restent disponibles.
+11. L'action de correspondance des durées ajuste uniquement la fin GPX du brouillon ;
+    elle ne modifie pas les bornes vidéo, n'enregistre pas automatiquement et signale
+    explicitement une durée qui dépasserait les limites GPX disponibles.
 
 ## Validation recommandée avant implémentation
 
@@ -233,5 +256,7 @@ un libellé, une infobulle ou un numéro de plage.
   comme une synchronisation validée.
 - Tester création, modification, suppression, réordonnancement, annulation et
   rétablissement avec deux plages non chevauchantes.
+- Tester l'alignement explicite des durées, le maintien du début GPX et le refus
+  d'un alignement qui dépasserait la fin de la trace.
 - Vérifier les états avec trace sans deux temps utilisables, vidéo de durée
   indisponible, segments GPX multiples et avertissements de parsing.

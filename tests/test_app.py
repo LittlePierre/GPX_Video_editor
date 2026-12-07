@@ -150,6 +150,124 @@ def test_full_trace_marker_is_available_before_associating_a_range(qapp, tmp_pat
     window.close()
 
 
+def test_selected_range_falls_back_to_global_preview_outside_its_bounds(qapp, tmp_path):
+    assert qapp is not None
+    video_path = create_video(tmp_path / "aperçu-hors-plage.mp4")
+    gpx_path = create_gpx(tmp_path / "aperçu-hors-plage.gpx")
+    window = create_main_window()
+    document = window.load_gpx(gpx_path)
+    window.load_video(video_path)
+    window.video_start.setValue(0.25)
+    window.video_end.setValue(0.75)
+    window.gpx_start.setValue(0.5)
+    window.gpx_end.setValue(1.5)
+    pair = window.associate_range()
+
+    window.seek_video(1.5)
+
+    assert window.track_view._current_time == document.points[0].time + timedelta(seconds=1.5)
+    assert window.track_view._global_preview
+    assert "aperçu global" in window.mapping_context_label.text().lower()
+    assert window.mapping_for_navigation().pair.id == "full-preview"
+
+    window.gpx_timeline.positionSelected.emit(1.8)
+    assert window._target_video_position_milliseconds == 1800
+    assert window.track_view._global_preview
+
+    window.seek_video(0.5)
+    assert window.track_view._current_time == document.points[0].time + timedelta(seconds=1.0)
+    assert not window.track_view._global_preview
+    assert window.mapping_for_navigation().pair.id == pair.id
+    window.close()
+
+
+def test_source_mark_buttons_only_set_their_own_media_boundary(qapp, tmp_path):
+    assert qapp is not None
+    video_path = create_video(tmp_path / "repères.mp4")
+    gpx_path = create_gpx(tmp_path / "repères.gpx")
+    window = create_main_window()
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    window.gpx_start.setValue(0.2)
+
+    window.seek_video(1.2)
+    window.set_video_start_button.click()
+
+    assert window.video_start.value() == pytest.approx(1.2)
+    assert window.gpx_start.value() == pytest.approx(0.2)
+
+    window.seek_video(1.5)
+    window.set_gpx_end_button.click()
+
+    assert window.gpx_end.value() == pytest.approx(1.5)
+    assert window._target_video_position_milliseconds == 1500
+    window.close()
+
+
+def test_invalid_edit_keeps_draft_visible_and_disables_saving(qapp, tmp_path):
+    assert qapp is not None
+    video_path = create_video(tmp_path / "édition.mp4")
+    gpx_path = create_gpx(tmp_path / "édition.gpx")
+    window = create_main_window()
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    window.video_start.setValue(0.2)
+    window.video_end.setValue(1.2)
+    window.gpx_start.setValue(0.2)
+    window.gpx_end.setValue(1.2)
+    pair = window.associate_range()
+    window.range_list.setCurrentRow(0)
+
+    window.video_start.setValue(1.5)
+
+    assert window.range_pair == pair
+    assert window.video_start.value() == 1.5
+    assert not window.associate_button.isEnabled()
+    assert "Bornes invalides" in window.association_validation_label.text()
+    assert window.range_editor.ranges[0] == pair
+    window.close()
+
+
+def test_duration_match_preserves_gpx_start_until_association_is_saved(qapp, tmp_path):
+    assert qapp is not None
+    window = create_main_window()
+    window.load_video(create_video(tmp_path / "alignement.mp4"))
+    window.load_gpx(create_gpx(tmp_path / "alignement.gpx"))
+    window.video_start.setValue(0.25)
+    window.video_end.setValue(0.95)
+    window.gpx_start.setValue(0.8)
+    window.gpx_end.setValue(1.8)
+
+    window.match_duration_button.click()
+
+    assert window.gpx_start.value() == pytest.approx(0.8)
+    assert window.gpx_end.value() == pytest.approx(1.5)
+    assert window.range_editor.ranges == ()
+
+    pair = window.associate_range()
+    assert pair.video.duration == pytest.approx(pair.gpx.duration)
+    window.close()
+
+
+def test_duration_match_reports_insufficient_gpx_without_clamping_the_draft(qapp, tmp_path):
+    assert qapp is not None
+    window = create_main_window()
+    window.load_video(create_video(tmp_path / "alignement-limite.mp4"))
+    window.load_gpx(create_gpx(tmp_path / "alignement-limite.gpx"))
+    window.video_start.setValue(0.25)
+    window.video_end.setValue(0.95)
+    window.gpx_start.setValue(1.8)
+    window.gpx_end.setValue(1.9)
+
+    window.match_duration_button.click()
+
+    assert window.gpx_start.value() == pytest.approx(1.8)
+    assert window.gpx_end.value() == pytest.approx(1.9)
+    assert "Alignement impossible" in window.association_validation_label.text()
+    assert "Aucune borne n'a été modifiée" in window.association_validation_label.text()
+    window.close()
+
+
 def test_track_marker_can_be_dragged_to_seek_video(qapp, tmp_path):
     video_path = create_video(tmp_path / "marqueur.mp4")
     gpx_path = create_gpx(tmp_path / "marqueur.gpx")
@@ -257,6 +375,7 @@ def test_track_view_projects_northward_points_above_southward_points(qapp, tmp_p
     window.track_view.resize(320, 240)
     window.load_gpx(create_gpx(tmp_path / "orientation.gpx"))
     window.show()
+    window.scroll_area.ensureWidgetVisible(window.track_view)
     qapp.processEvents()
 
     projected_y = {point.latitude: y for _, y, point in window.track_view._projected_points}
@@ -266,6 +385,7 @@ def test_track_view_projects_northward_points_above_southward_points(qapp, tmp_p
 
 
 def test_project_round_trip_keeps_two_ranges_in_chosen_order(qapp, tmp_path):
+    assert qapp is not None
     video_path = create_video(tmp_path / "projet.mp4")
     gpx_path = create_gpx(tmp_path / "projet.gpx")
     window = create_main_window()
@@ -299,6 +419,7 @@ def test_project_round_trip_keeps_two_ranges_in_chosen_order(qapp, tmp_path):
 
 
 def test_project_reports_moved_source(qapp, tmp_path):
+    assert qapp is not None
     window = create_main_window()
     video_path = create_video(tmp_path / "source.mp4")
     gpx_path = create_gpx(tmp_path / "source.gpx")

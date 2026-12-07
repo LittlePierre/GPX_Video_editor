@@ -4,11 +4,11 @@ Dernière mise à jour : 2026-12-07
 
 ## État général
 
-- **Avancement :** Étapes 0 à 6 terminées et vérifiées.
+- **Avancement :** Étapes 0 à 6 bis terminées et vérifiées.
 - **Prochaine étape :** Étape 7 - Export vidéo multi-plages.
 - **Étape 5 :** Navigation synchronisée terminée.
 - **Étape 6 :** Montage complet terminé.
-- ** Avant de passer à l'étape 7, il faut déjà réaliser l'étape "6 bis" à savoir implémenter les règles de design décrites dans DESIGN_ERGONOMIE_ASSOCIATION_PLAGES.md
+- **Étape 6 bis :** Ergonomie d'association des plages, lignes de temps et aperçu global terminés.
 - **Étapes 7 à 10 :** non commencées.
 - **Dépôt Git :** étape 6 commitée et poussée par l'utilisateur.
 
@@ -43,6 +43,7 @@ Dernière mise à jour : 2026-12-07
 - [x] Étape 5 : navigation temporelle, navigation image par image, recherche vidéo/GPX et surlignage des plages sur la carte.
 - [x] Correctifs d'interface : marqueur visible avant association, déplacement du marqueur, zoom/panoramique et fond OpenStreetMap activable avec attribution.
 - [x] Étape 6 : montage multi-plages, réordonnancement, annulation/rétablissement, sauvegarde et ouverture du projet.
+- [x] Étape 6 bis : repères et poignées indépendants sur les lignes de temps vidéo/GPX, résumé et validation en direct, édition explicite d'une association, et mapping global visible hors plage.
 
 ## Commandes d'installation et d'utilisation
 
@@ -186,3 +187,26 @@ Résultats :
   fermeture en mode graphique.
 - Vérification : `python -m pytest -q` — 45 tests réussis ;
   `ruff check .`, `ruff format --check .` et `python -m build` réussis.
+
+## Étape 6 bis - Ergonomie de l'association des plages
+
+- Lignes de temps vidéo et GPX graduées, navigables et avec affichage de la position
+  courante ; les bornes enregistrées et les bornes en cours d'ajustement sont
+  distinguées visuellement.
+- Boutons indépendants pour poser les débuts et fins vidéo/GPX ; les poignées D/F
+  déplacent une seule borne à la fois. Les champs numériques sont conservés dans le
+  panneau repliable « Ajustement précis ».
+- Résumé immédiat des durées et de l'écart signé, explication du mapping linéaire et
+  de la vitesse vidéo normale, validation des bornes sans effacer un brouillon invalide.
+- Bouton facultatif « Faire correspondre les durées » : conserve le début GPX et les
+  bornes vidéo, recalcule uniquement la fin GPX du brouillon et refuse explicitement
+  un résultat hors limites sans écrêter la valeur.
+- Actions distinguées entre « Enregistrer l'association » et « Mettre à jour
+  l'association » ; les modifications non validées ne sont pas exportables.
+- Hors de la plage sélectionnée, le marqueur reste visible en style d'aperçu global
+  et le contexte non synchronisé est annoncé sous les vues.
+- Essais ciblés : navigation dans/hors plage, pose indépendante des bornes,
+  conservation d'un brouillon invalide et interaction des poignées de ligne de temps.
+- Vérification finale : `python -m pytest -q` — 51 tests réussis ;
+  `ruff check .`, `ruff format --check .`, `python -m build` et `git diff --check`
+  réussis. Aucun commit ni push n'a été effectué.

@@ -33,6 +33,7 @@ Depuis la racine du dépôt, utilisez les exécutables de `.venv` directement :
 .venv/bin/python -m gpx_video_editor  # autre façon de lancer l'application
 .venv/bin/python -m pytest           # tests automatisés
 .venv/bin/python -m pytest tests/test_app.py  # tests de l'interface
+.venv/bin/python -m pytest tests/test_timeline.py  # lignes de temps
 .venv/bin/ruff check .               # lint
 .venv/bin/ruff format --check .      # vérifier le formatage
 .venv/bin/python -m build            # construire les distributions
@@ -118,11 +119,12 @@ de repli à 30 i/s si le taux est indisponible. Les positions sont limitées aux
 bornes de la vidéo.
 
 Après association, cliquer sur un point GPX déplace le lecteur selon la correspondance
-linéaire de la plage. Si le point dépasse les bornes GPX associées, l'application
-refuse la navigation et affiche l'action à entreprendre. Pendant la lecture, la carte
-affiche le marqueur courant ; les points retenus sont surlignés en orange et le tracé
-complet reste visible pour distinguer clairement les passages conservés des passages
-hors plage.
+linéaire de la plage quand le point est dans ses bornes. Hors de l'association
+sélectionnée, l'aperçu global entre les durées complètes vidéo et GPX permet de
+continuer la navigation sans prolonger artificiellement la synchronisation éditée.
+Le contexte courant est indiqué sous les vues ; le marqueur reste visible et adopte
+un style distinct en aperçu global. Les points retenus sont surlignés en orange et le
+tracé complet reste visible.
 
 Le marqueur courant peut être glissé le long de la trace pour déplacer la vidéo. La
 molette zoome autour du curseur ; le bouton droit ou le bouton milieu déplace la vue.
@@ -141,6 +143,31 @@ peuvent s'appliquer). Le tracé reste visible si le réseau ou le service de tui
 indisponible. Les tuiles sont dessinées avec leurs coordonnées fractionnaires pour
 rester alignées sur la projection du tracé ; pendant un changement de zoom, une tuile
 parente en cache sert de fond provisoire jusqu'à l'arrivée de la tuile demandée.
+
+## Repérage et association des plages
+
+Les lignes de temps vidéo et GPX sont graduées et navigables. Les actions « Définir
+le début/la fin vidéo » et « Définir le début/la fin GPX » posent uniquement la borne
+du média concerné ; les bornes des deux sources restent indépendantes. Les poignées
+D/F sur chaque ligne de temps permettent aussi de déplacer les bornes, tandis que les
+champs numériques de précision restent disponibles dans le panneau repliable
+« Ajustement précis ».
+
+Les plages enregistrées sont repérées sur les deux lignes de temps. La plage en cours
+de préparation ou les bornes ajustées d'une association existante apparaissent en
+surimpression distincte. L'interface affiche les deux durées, l'écart GPX − vidéo et
+les erreurs de validation sans effacer les valeurs saisies ; une plage invalide ne
+peut pas être enregistrée. L'action distingue « Enregistrer l'association » de
+« Mettre à jour l'association ». Une nouvelle plage est explicitement annoncée comme
+non enregistrée. Les durées peuvent différer : la correspondance est linéaire entre
+les bornes et la vidéo conserve sa vitesse normale.
+
+Le bouton « Faire correspondre les durées » est une aide facultative : il garde
+les bornes vidéo et le début GPX courant, puis ajuste la fin GPX du brouillon pour
+égaler la durée vidéo. Il ne sauvegarde pas l'association. Si la trace ne contient
+pas assez de durée GPX après le début choisi, les bornes restent inchangées et
+l'interface indique comment corriger la sélection. Des durées égales ne garantissent
+pas à elles seules que les événements vidéo et GPX commencent au même instant.
 
 ## Licences des dépendances principales
 

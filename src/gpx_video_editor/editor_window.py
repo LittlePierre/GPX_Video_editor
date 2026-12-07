@@ -2,6 +2,7 @@ import math
 from datetime import datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
+from uuid import uuid4
 
 from PySide6.QtCore import QPointF, QRectF, QStandardPaths, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap
@@ -25,8 +26,10 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSlider,
     QTextEdit,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -46,6 +49,7 @@ from gpx_video_editor.ranges import (
     RangePair,
     VideoRange,
 )
+from gpx_video_editor.timeline import RangeTimeline
 from gpx_video_editor.video_export import VideoExportError, export_video_range
 
 
@@ -59,6 +63,7 @@ class TrackView(QWidget):
         self.setMouseTracking(True)
         self._document: GpxDocument | None = None
         self._current_time: datetime | None = None
+        self._global_preview = False
         self._projected_points: list[tuple[float, float, GpxPoint]] = []
         self._projected_segments: list[tuple[float, float, datetime, float, float, datetime]] = []
         self._range_pair: RangePair | None = None
@@ -101,8 +106,9 @@ class TrackView(QWidget):
         self._tile_error = None
         self.update()
 
-    def set_current_time(self, value: datetime | None) -> None:
+    def set_current_time(self, value: datetime | None, *, global_preview: bool = False) -> None:
         self._current_time = value
+        self._global_preview = global_preview
         self.update()
 
     def paintEvent(self, event) -> None:
@@ -230,10 +236,16 @@ class TrackView(QWidget):
             marker = self._position_for_time(self._current_time)
             if marker is not None:
                 x, y = marker
-                painter.setPen(QPen(QColor("#1a202c"), 2))
-                painter.setBrush(QColor("#f6e05e"))
-                painter.drawEllipse(int(x) - 9, int(y) - 9, 18, 18)
-                painter.setBrush(QColor("#1a202c"))
+                if self._global_preview:
+                    painter.setPen(QPen(QColor("#553c9a"), 2, Qt.PenStyle.DashLine))
+                    painter.setBrush(self.palette().base())
+                    painter.drawEllipse(int(x) - 10, int(y) - 10, 20, 20)
+                    painter.setBrush(QColor("#553c9a"))
+                else:
+                    painter.setPen(QPen(QColor("#1a202c"), 2))
+                    painter.setBrush(QColor("#f6e05e"))
+                    painter.drawEllipse(int(x) - 9, int(y) - 9, 18, 18)
+                    painter.setBrush(QColor("#1a202c"))
                 painter.drawEllipse(int(x) - 2, int(y) - 2, 4, 4)
 
         if self._tiles_enabled and self._tile_error:
@@ -487,6 +499,7 @@ class EditorWindow(QMainWindow):
         self._target_video_position_milliseconds = 0
         self._unsaved_changes = False
         self._project_path: Path | None = None
+        self._mapping_is_global_preview = True
 
         self.player = QMediaPlayer(self)
         self.audio_output = QAudioOutput(self)
@@ -515,21 +528,43 @@ class EditorWindow(QMainWindow):
         self.map_navigation_hint = QLabel(
             "Molette : zoom · bouton droit/milieu : déplacer · glisser le marqueur : naviguer"
         )
+        self.mapping_context_label = QLabel("Aperçu global — aucune association sélectionnée.")
 
         self.play_button = QPushButton("Lire")
         self.previous_frame_button = QPushButton("Image précédente")
         self.next_frame_button = QPushButton("Image suivante")
         self.position_slider = QSlider(Qt.Orientation.Horizontal)
         self.position_label = QLabel("00:00.000 / 00:00.000")
+        self.video_timeline = RangeTimeline("vidéo")
+        self.gpx_timeline = RangeTimeline("GPX")
+        self.set_video_start_button = QPushButton("Définir le début vidéo")
+        self.set_video_end_button = QPushButton("Définir la fin vidéo")
+        self.set_gpx_start_button = QPushButton("Définir le début GPX")
+        self.set_gpx_end_button = QPushButton("Définir la fin GPX")
 
         self.video_start = self._time_spin_box()
         self.video_end = self._time_spin_box()
         self.gpx_start = self._time_spin_box()
         self.gpx_end = self._time_spin_box()
-        self.associate_button = QPushButton("Associer les plages")
+        self.associate_button = QPushButton("Enregistrer l'association")
+        self.match_duration_button = QPushButton("Faire correspondre les durées")
+        self.match_duration_button.setToolTip(
+            "Garde le début GPX actuel et ajuste sa fin à la durée vidéo. "
+            "Le brouillon n'est pas enregistré automatiquement."
+        )
         self.summary_button = QPushButton("Récapitulatif")
         self.export_button = QPushButton("Exporter la vidéo MP4")
         self.range_summary = QLabel("Aucune plage associée.")
+        self.range_summary.setWordWrap(True)
+        self.association_validation_label = QLabel("Chargez les deux médias.")
+        self.association_validation_label.setWordWrap(True)
+        self.precision_toggle = QToolButton()
+        self.precision_toggle.setText("Ajustement précis")
+        self.precision_toggle.setCheckable(True)
+        self.precision_toggle.setChecked(True)
+        self.precision_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.precision_toggle.setArrowType(Qt.ArrowType.DownArrow)
+        self.precision_panel = QWidget()
         self.range_list = QListWidget()
         self.new_range_button = QPushButton("Nouvelle plage")
         self.remove_range_button = QPushButton("Supprimer")
@@ -545,6 +580,7 @@ class EditorWindow(QMainWindow):
         self.summary_button.setEnabled(False)
         self.export_button.setEnabled(False)
         self.associate_button.setEnabled(False)
+        self.match_duration_button.setEnabled(False)
 
         self._build_ui()
         self._connect_signals()
@@ -586,6 +622,12 @@ class EditorWindow(QMainWindow):
         player_controls.addWidget(self.position_slider, 1)
         player_controls.addWidget(self.position_label)
         video_column.addLayout(player_controls)
+        video_column.addWidget(QLabel("Ligne de temps vidéo"))
+        video_column.addWidget(self.video_timeline)
+        video_markers = QHBoxLayout()
+        video_markers.addWidget(self.set_video_start_button)
+        video_markers.addWidget(self.set_video_end_button)
+        video_column.addLayout(video_markers)
         video_column.addWidget(self.video_path_label)
         video_column.addWidget(self.video_metadata_label)
 
@@ -594,18 +636,28 @@ class EditorWindow(QMainWindow):
         track_column.addWidget(self.map_attribution)
         track_column.addWidget(self.map_navigation_hint)
         track_column.addWidget(self.track_view, 1)
+        track_column.addWidget(QLabel("Ligne de temps GPX (temps écoulé)"))
+        track_column.addWidget(self.gpx_timeline)
+        gpx_markers = QHBoxLayout()
+        gpx_markers.addWidget(self.set_gpx_start_button)
+        gpx_markers.addWidget(self.set_gpx_end_button)
+        track_column.addLayout(gpx_markers)
         track_column.addWidget(self.gpx_path_label)
         track_column.addWidget(self.gpx_metadata_label)
         media_row.addLayout(video_column, 3)
         media_row.addLayout(track_column, 2)
         root.addLayout(media_row, 1)
+        root.addWidget(self.mapping_context_label)
 
         range_layout = QFormLayout()
         range_layout.addRow("Début vidéo (secondes)", self.video_start)
         range_layout.addRow("Fin vidéo (secondes)", self.video_end)
         range_layout.addRow("Début GPX depuis le premier point", self.gpx_start)
         range_layout.addRow("Fin GPX depuis le premier point", self.gpx_end)
-        root.addLayout(range_layout)
+        precision_layout = QVBoxLayout(self.precision_panel)
+        precision_layout.addLayout(range_layout)
+        root.addWidget(self.precision_toggle)
+        root.addWidget(self.precision_panel)
 
         ranges_row = QHBoxLayout()
         ranges_row.addWidget(self.range_list, 1)
@@ -621,14 +673,19 @@ class EditorWindow(QMainWindow):
         root.addLayout(ranges_row)
 
         action_row = QHBoxLayout()
+        action_row.addWidget(self.match_duration_button)
         action_row.addWidget(self.associate_button)
         action_row.addWidget(self.summary_button)
         action_row.addWidget(self.export_button)
         action_row.addWidget(self.range_summary, 1)
         root.addLayout(action_row)
+        root.addWidget(self.association_validation_label)
         root.addWidget(self.status_label)
         root.addWidget(self.warnings)
-        self.setCentralWidget(central)
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setWidget(central)
+        self.setCentralWidget(self.scroll_area)
 
     def _connect_signals(self) -> None:
         self.open_video_button.clicked.connect(self._choose_video)
@@ -637,6 +694,8 @@ class EditorWindow(QMainWindow):
         self.previous_frame_button.clicked.connect(lambda: self.step_video_frame(-1))
         self.next_frame_button.clicked.connect(lambda: self.step_video_frame(1))
         self.associate_button.clicked.connect(self._associate_from_controls)
+        self.match_duration_button.clicked.connect(self._match_gpx_duration_to_video)
+        self.precision_toggle.toggled.connect(self._toggle_precision_panel)
         self.summary_button.clicked.connect(self._show_summary)
         self.export_button.clicked.connect(self._choose_export_destination)
         self.new_range_button.clicked.connect(self._new_range)
@@ -646,6 +705,16 @@ class EditorWindow(QMainWindow):
         self.undo_button.clicked.connect(self._undo_range_change)
         self.redo_button.clicked.connect(self._redo_range_change)
         self.range_list.currentRowChanged.connect(self._select_range_row)
+        self.set_video_start_button.clicked.connect(lambda: self._set_boundary_from_video("start"))
+        self.set_video_end_button.clicked.connect(lambda: self._set_boundary_from_video("end"))
+        self.set_gpx_start_button.clicked.connect(lambda: self._set_boundary_from_gpx("start"))
+        self.set_gpx_end_button.clicked.connect(lambda: self._set_boundary_from_gpx("end"))
+        self.video_timeline.positionSelected.connect(self.seek_video)
+        self.gpx_timeline.positionSelected.connect(self._seek_gpx_elapsed)
+        self.video_timeline.boundaryMoved.connect(self._move_video_boundary)
+        self.gpx_timeline.boundaryMoved.connect(self._move_gpx_boundary)
+        for control in (self.video_start, self.video_end, self.gpx_start, self.gpx_end):
+            control.valueChanged.connect(self._refresh_edit_preview)
         self.position_slider.sliderMoved.connect(
             lambda milliseconds: self.seek_video(milliseconds / 1000)
         )
@@ -658,6 +727,12 @@ class EditorWindow(QMainWindow):
             lambda message: self.status_label.setText(f"Fond de carte : {message}")
         )
         self.basemap_checkbox.toggled.connect(self.track_view.set_tiles_enabled)
+
+    def _toggle_precision_panel(self, expanded: bool) -> None:
+        self.precision_panel.setVisible(expanded)
+        self.precision_toggle.setArrowType(
+            Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
+        )
 
     def load_video(self, path: str | Path) -> VideoMetadata:
         source = Path(path).expanduser()
@@ -721,6 +796,7 @@ class EditorWindow(QMainWindow):
         self.track_view.set_range_pair(self.range_pair)
         self._update_track_marker(self.player.position())
         self._refresh_range_list()
+        self._refresh_edit_preview()
         self.status_label.setText("Plages associées.")
         return self.range_pair
 
@@ -764,9 +840,17 @@ class EditorWindow(QMainWindow):
             raise RangeError("Aucune plage associée n'est disponible.")
         return self.range_editor.mapping_for_id(self.range_pair.id)
 
-    def mapping_for_navigation(self) -> RangeMapping:
-        if self.range_pair is not None:
+    def mapping_for_navigation(self, video_time: float | None = None) -> RangeMapping:
+        if video_time is None:
+            video_time = self._target_video_position_milliseconds / 1000
+        if (
+            self.range_pair is not None
+            and self.range_pair.video.start <= video_time <= self.range_pair.video.end
+        ):
             return self.mapping_for_current_range()
+        return self._global_preview_mapping()
+
+    def _global_preview_mapping(self) -> RangeMapping:
         if (
             self.video_metadata is None
             or self.video_metadata.duration_seconds is None
@@ -783,10 +867,16 @@ class EditorWindow(QMainWindow):
         )
 
     def video_time_for_gpx(self, value: datetime) -> float:
-        return self.mapping_for_navigation().gpx_to_video(value)
+        if (
+            not self._mapping_is_global_preview
+            and self.range_pair is not None
+            and self.range_pair.gpx.start <= value <= self.range_pair.gpx.end
+        ):
+            return self.mapping_for_current_range().gpx_to_video(value)
+        return self._global_preview_mapping().gpx_to_video(value)
 
     def gpx_time_for_video(self, value: float) -> datetime:
-        return self.mapping_for_navigation().video_to_gpx(value)
+        return self.mapping_for_navigation(value).video_to_gpx(value)
 
     def summary_text(self) -> str:
         if self.range_pair is None or self.video_metadata is None:
@@ -846,6 +936,11 @@ class EditorWindow(QMainWindow):
         self.video_end.setEnabled(can_select_video)
         self.gpx_start.setEnabled(can_select_gpx)
         self.gpx_end.setEnabled(can_select_gpx)
+        self.set_video_start_button.setEnabled(can_select_video)
+        self.set_video_end_button.setEnabled(can_select_video)
+        self.set_gpx_start_button.setEnabled(can_select_gpx)
+        self.set_gpx_end_button.setEnabled(can_select_gpx)
+        self.match_duration_button.setEnabled(can_select_video and can_select_gpx)
         if can_select_video and can_select_gpx:
             self.range_editor = RangeEditor(
                 video_duration=self.video_metadata.duration_seconds,
@@ -856,6 +951,7 @@ class EditorWindow(QMainWindow):
             self.range_summary.setText("Aucune plage associée.")
             self.track_view.set_range_pair(None)
             self.range_list.clear()
+            self.associate_button.setText("Enregistrer l'association")
             self.associate_button.setEnabled(True)
             self.summary_button.setEnabled(False)
             self.export_button.setEnabled(False)
@@ -863,13 +959,183 @@ class EditorWindow(QMainWindow):
             self.range_editor = None
             self.range_pair = None
             self.range_list.clear()
+            self.associate_button.setText("Enregistrer l'association")
             self.associate_button.setEnabled(False)
             self.summary_button.setEnabled(False)
             self.export_button.setEnabled(False)
         self._update_track_marker(self.player.position())
+        self._refresh_edit_preview()
 
     def _selected_video_range(self) -> VideoRange:
         return VideoRange(self.video_start.value(), self.video_end.value())
+
+    def _refresh_edit_preview(self) -> None:
+        if self.range_editor is None or self.gpx_time_start is None:
+            self.association_validation_label.setText("Chargez les deux médias.")
+            self.associate_button.setEnabled(False)
+            self._refresh_timelines()
+            return
+
+        video_range = self._selected_video_range()
+        gpx_range = GpxRange(
+            self.gpx_time_start + timedelta(seconds=self.gpx_start.value()),
+            self.gpx_time_start + timedelta(seconds=self.gpx_end.value()),
+        )
+        pair_id = self.range_pair.id if self.range_pair is not None else str(uuid4())
+        candidate = RangePair(pair_id, video_range, gpx_range)
+        try:
+            mapping = self.range_editor.mapping(candidate)
+        except RangeError as error:
+            video_duration = video_range.duration
+            gpx_duration = gpx_range.duration
+            self.range_summary.setText(
+                f"Vidéo {video_duration:.3f} s · GPX {gpx_duration:.3f} s · "
+                f"écart {gpx_duration - video_duration:+.3f} s"
+            )
+            self.association_validation_label.setText(
+                f"Bornes invalides — {error} L'association ne peut pas être enregistrée."
+            )
+            self.associate_button.setEnabled(False)
+            self.summary_button.setEnabled(False)
+            self.export_button.setEnabled(False)
+        else:
+            if self.range_pair is None:
+                state = "Nouvelle association — non enregistrée"
+            elif video_range == self.range_pair.video and gpx_range == self.range_pair.gpx:
+                state = "Association enregistrée sélectionnée"
+            else:
+                state = "Modification non enregistrée"
+            is_saved_selection = (
+                self.range_pair is not None
+                and video_range == self.range_pair.video
+                and gpx_range == self.range_pair.gpx
+            )
+            self.range_summary.setText(
+                f"{state}\n"
+                f"Vidéo {mapping.video_duration:.3f} s · "
+                f"GPX {mapping.gpx_duration:.3f} s · "
+                f"écart GPX − vidéo {mapping.duration_difference:+.3f} s"
+            )
+            self.association_validation_label.setText(
+                "Bornes valides. Correspondance linéaire entre les bornes ; "
+                "la vidéo conserve sa vitesse normale."
+            )
+            self.associate_button.setEnabled(True)
+            self.summary_button.setEnabled(is_saved_selection)
+            self.export_button.setEnabled(is_saved_selection)
+
+        self.associate_button.setText(
+            "Mettre à jour l'association"
+            if self.range_pair is not None
+            else "Enregistrer l'association"
+        )
+        self._refresh_timelines()
+
+    def _match_gpx_duration_to_video(self) -> None:
+        if self.range_editor is None or not self.gpx_start.isEnabled():
+            message = "Chargez une vidéo mesurable et une trace GPX avant d'aligner les durées."
+            self.association_validation_label.setText(message)
+            self.status_label.setText(message)
+            return
+
+        video_duration = self.video_end.value() - self.video_start.value()
+        if video_duration <= 0:
+            message = (
+                "La plage vidéo doit avoir une durée strictement positive avant "
+                "de faire correspondre les durées."
+            )
+            self.association_validation_label.setText(message)
+            self.status_label.setText(message)
+            return
+
+        target_gpx_end = self.gpx_start.value() + video_duration
+        if target_gpx_end > self.gpx_end.maximum():
+            available_duration = max(self.gpx_end.maximum() - self.gpx_start.value(), 0.0)
+            message = (
+                f"Alignement impossible : il ne reste que {available_duration:.3f} s "
+                f"de GPX après le début choisi, contre {video_duration:.3f} s pour la vidéo. "
+                "Aucune borne n'a été modifiée ; avancez le début GPX ou raccourcissez "
+                "la plage vidéo."
+            )
+            self.association_validation_label.setText(message)
+            self.status_label.setText(message)
+            return
+
+        self.gpx_end.setValue(target_gpx_end)
+        self.status_label.setText(
+            f"Fin GPX ajustée au début choisi pour obtenir {video_duration:.3f} s. "
+            "Vérifiez le brouillon avant de l'enregistrer."
+        )
+        self._refresh_edit_preview()
+
+    def _refresh_timelines(self) -> None:
+        video_duration = (
+            self.video_metadata.duration_seconds if self.video_metadata is not None else None
+        )
+        gpx_duration = (
+            (self.gpx_time_end - self.gpx_time_start).total_seconds()
+            if self.gpx_time_start is not None and self.gpx_time_end is not None
+            else None
+        )
+        video_position = self._target_video_position_milliseconds / 1000
+        current_time = self.track_view._current_time
+        gpx_position = (
+            (current_time - self.gpx_time_start).total_seconds()
+            if current_time is not None and self.gpx_time_start is not None
+            else 0.0
+        )
+        pairs = self.range_editor.ranges if self.range_editor is not None else ()
+        self.video_timeline.set_state(
+            duration=video_duration,
+            position=video_position,
+            ranges=tuple((pair.id, pair.video.start, pair.video.end) for pair in pairs),
+            selected_id=self.range_pair.id if self.range_pair is not None else None,
+            draft=(self.video_start.value(), self.video_end.value())
+            if self.video_start.isEnabled()
+            else None,
+        )
+        self.gpx_timeline.set_state(
+            duration=gpx_duration,
+            position=gpx_position,
+            ranges=tuple(
+                (
+                    pair.id,
+                    (pair.gpx.start - self.gpx_time_start).total_seconds(),
+                    (pair.gpx.end - self.gpx_time_start).total_seconds(),
+                )
+                for pair in pairs
+            )
+            if self.gpx_time_start is not None
+            else (),
+            selected_id=self.range_pair.id if self.range_pair is not None else None,
+            draft=(self.gpx_start.value(), self.gpx_end.value())
+            if self.gpx_start.isEnabled()
+            else None,
+        )
+
+    def _set_boundary_from_video(self, boundary: str) -> None:
+        value = self._target_video_position_milliseconds / 1000
+        (self.video_start if boundary == "start" else self.video_end).setValue(value)
+
+    def _set_boundary_from_gpx(self, boundary: str) -> None:
+        if self.track_view._current_time is None or self.gpx_time_start is None:
+            return
+        value = (self.track_view._current_time - self.gpx_time_start).total_seconds()
+        (self.gpx_start if boundary == "start" else self.gpx_end).setValue(value)
+
+    def _seek_gpx_elapsed(self, seconds: float) -> None:
+        if self.gpx_time_start is None:
+            return
+        try:
+            self.seek_gpx(self.gpx_time_start + timedelta(seconds=seconds))
+        except RangeError as error:
+            self.status_label.setText(str(error))
+
+    def _move_video_boundary(self, boundary: str, seconds: float) -> None:
+        (self.video_start if boundary == "start" else self.video_end).setValue(seconds)
+
+    def _move_gpx_boundary(self, boundary: str, seconds: float) -> None:
+        (self.gpx_start if boundary == "start" else self.gpx_end).setValue(seconds)
 
     def _summary_text(self) -> str:
         mapping = self.mapping_for_current_range()
@@ -902,16 +1168,34 @@ class EditorWindow(QMainWindow):
         self.position_slider.setRange(0, max(0, duration))
 
     def _update_track_marker(self, position_milliseconds: int) -> None:
-        try:
-            mapping = self.mapping_for_navigation()
-        except RangeError:
-            self.track_view.set_current_time(None)
-            return
         video_time = position_milliseconds / 1000
-        if mapping.pair.video.start <= video_time <= mapping.pair.video.end:
-            self.track_view.set_current_time(mapping.video_to_gpx(video_time))
+        if self.video_metadata is not None and self.video_metadata.duration_seconds is not None:
+            video_time = min(video_time, self.video_metadata.duration_seconds)
+        try:
+            mapping = self.mapping_for_navigation(video_time)
+        except RangeError:
+            self._mapping_is_global_preview = True
+            self.track_view.set_current_time(None, global_preview=True)
+            self.mapping_context_label.setText(
+                "Aperçu GPX indisponible : vérifiez la durée vidéo et les horodatages GPX."
+            )
+            self._refresh_timelines()
+            return
+        is_global = self.range_pair is None or mapping.pair.id == "full-preview"
+        self._mapping_is_global_preview = is_global
+        self.track_view.set_current_time(mapping.video_to_gpx(video_time), global_preview=is_global)
+        if self.range_pair is None:
+            self.mapping_context_label.setText("Aperçu global — aucune association sélectionnée.")
+        elif is_global:
+            self.mapping_context_label.setText(
+                "Hors de l'association sélectionnée — aperçu global. "
+                "Ce repère n'est pas une synchronisation validée."
+            )
         else:
-            self.track_view.set_current_time(None)
+            self.mapping_context_label.setText(
+                "Dans l'association sélectionnée — correspondance linéaire entre ses bornes."
+            )
+        self._refresh_timelines()
 
     def _select_gpx_time(self, value: datetime) -> None:
         try:
@@ -1093,11 +1377,30 @@ class EditorWindow(QMainWindow):
         if self.range_editor is not None:
             for index, pair in enumerate(self.range_editor.ranges, start=1):
                 video = f"{pair.video.start:.3f}–{pair.video.end:.3f} s"
-                gpx = (
-                    f"{pair.gpx.start.isoformat(timespec='seconds')} – "
-                    f"{pair.gpx.end.isoformat(timespec='seconds')}"
+                gpx_start = (
+                    (pair.gpx.start - self.gpx_time_start).total_seconds()
+                    if self.gpx_time_start is not None
+                    else 0.0
                 )
-                item = QListWidgetItem(f"{index}. Vidéo {video} | GPX {gpx}")
+                gpx_end = (
+                    (pair.gpx.end - self.gpx_time_start).total_seconds()
+                    if self.gpx_time_start is not None
+                    else 0.0
+                )
+                gpx = f"{gpx_start:.3f}–{gpx_end:.3f} s"
+                mapping = self.range_editor.mapping_for_id(pair.id)
+                item = QListWidgetItem(
+                    f"{index}. Vidéo {video} ({mapping.video_duration:.3f} s) | "
+                    f"GPX {gpx} ({mapping.gpx_duration:.3f} s) | "
+                    f"Δ {mapping.duration_difference:+.3f} s"
+                )
+                item.setToolTip(
+                    f"Vidéo : {video} ({mapping.video_duration:.3f} s)\n"
+                    f"GPX écoulé : {gpx} ({mapping.gpx_duration:.3f} s)\n"
+                    f"Horodatages GPX : {_format_datetime(pair.gpx.start)} – "
+                    f"{_format_datetime(pair.gpx.end)}\n"
+                    f"Écart GPX − vidéo : {mapping.duration_difference:+.3f} s"
+                )
                 item.setData(Qt.ItemDataRole.UserRole, pair.id)
                 self.range_list.addItem(item)
         self.range_list.blockSignals(False)
@@ -1107,6 +1410,7 @@ class EditorWindow(QMainWindow):
                     self.range_list.setCurrentRow(row)
                     break
         self._refresh_range_buttons()
+        self._refresh_timelines()
 
     def _refresh_range_buttons(self) -> None:
         count = self.range_list.count()
@@ -1120,12 +1424,14 @@ class EditorWindow(QMainWindow):
     def _new_range(self) -> None:
         self.range_pair = None
         self.range_list.clearSelection()
+        self.range_list.setCurrentRow(-1)
         self.track_view.set_range_pair(None)
         self.summary_button.setEnabled(False)
         self.export_button.setEnabled(False)
-        self.range_summary.setText("Nouvelle plage à associer.")
         self.status_label.setText("Nouvelle plage : définissez les bornes, puis associez.")
         self._refresh_range_buttons()
+        self._update_track_marker(self.player.position())
+        self._refresh_edit_preview()
 
     def _selected_range_id(self) -> str | None:
         item = self.range_list.currentItem()
@@ -1152,6 +1458,7 @@ class EditorWindow(QMainWindow):
         self.track_view.set_range_pair(pair)
         self._update_track_marker(self.player.position())
         self._refresh_range_buttons()
+        self._refresh_edit_preview()
 
     def _remove_selected_range(self) -> None:
         range_id = self._selected_range_id()
@@ -1165,6 +1472,8 @@ class EditorWindow(QMainWindow):
         self.summary_button.setEnabled(False)
         self.export_button.setEnabled(False)
         self._refresh_range_list()
+        self._update_track_marker(self.player.position())
+        self._refresh_edit_preview()
         self.status_label.setText("Plage supprimée.")
 
     def _move_selected_range(self, offset: int) -> None:
@@ -1189,6 +1498,8 @@ class EditorWindow(QMainWindow):
             self.range_pair = None
             self.track_view.set_range_pair(None)
             self._refresh_range_list()
+            self._update_track_marker(self.player.position())
+            self._refresh_edit_preview()
             self.status_label.setText("Modification annulée.")
 
     def _redo_range_change(self) -> None:
@@ -1197,6 +1508,8 @@ class EditorWindow(QMainWindow):
             self.range_pair = None
             self.track_view.set_range_pair(None)
             self._refresh_range_list()
+            self._update_track_marker(self.player.position())
+            self._refresh_edit_preview()
             self.status_label.setText("Modification rétablie.")
 
     def closeEvent(self, event) -> None:
