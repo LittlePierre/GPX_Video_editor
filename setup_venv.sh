@@ -35,5 +35,6 @@ fi
 
 "$VENV_DIR/bin/python" -m pip install --upgrade pip
 "$VENV_DIR/bin/python" -m pip install -e "$PROJECT_ROOT[dev]"
+"$PROJECT_ROOT/compile_translations.sh"
 
 echo "Environnement prêt : $VENV_DIR"

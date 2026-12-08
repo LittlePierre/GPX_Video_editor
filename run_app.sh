@@ -12,4 +12,6 @@ if [[ ! -x "$VENV_DIR/bin/gpx-video-editor" ]]; then
     "$PROJECT_ROOT/setup_venv.sh"
 fi
 
+"$PROJECT_ROOT/compile_translations.sh"
+
 exec "$VENV_DIR/bin/gpx-video-editor" "$@"

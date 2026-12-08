@@ -21,18 +21,16 @@ l'anglais, le français, l'espagnol ou l'allemand ; redémarrez l'application po
 appliquer le changement. Le choix est conservé dans les paramètres de l'application.
 
 Les traductions sont maintenues dans `src/gpx_video_editor/locale/*/LC_MESSAGES/*.po`.
-Le module `gettext` de Python est utilisé à l'exécution ; il n'est pas nécessaire
-d'installer `python-gettext` dans `.venv`. Les catalogues `.mo` compilés sont inclus
-dans le paquet. Après une modification d'un fichier `.po`, compilez les catalogues
-avec GNU gettext. Le français reste le texte source de l'interface et n'a donc
-pas besoin de traduire à nouveau les chaînes françaises :
+Le module standard `gettext` est utilisé à l'exécution. `python-gettext`, installé
+dans `.venv` avec les dépendances de développement, compile les catalogues sans
+nécessiter GNU gettext (`msgfmt`) sur le système. `setup_venv.sh` compile les
+catalogues pour une installation fraîche, et `run_app.sh` les recompile à chaque
+lancement afin d'appliquer les dernières modifications des fichiers `.po`. Le
+français reste le texte source de l'interface et n'a donc pas besoin de traduire à
+nouveau les chaînes françaises. Pour compiler manuellement :
 
 ```bash
-for language in en fr es de; do
-  msgfmt --check --check-format \
-    -o "src/gpx_video_editor/locale/$language/LC_MESSAGES/gpx_video_editor.mo" \
-    "src/gpx_video_editor/locale/$language/LC_MESSAGES/gpx_video_editor.po"
-done
+./compile_translations.sh
 ```
 
 ## Installation locale
@@ -62,6 +60,10 @@ ffmpeg -version
 ffprobe -version
 ffmpeg -L               # consulter les licences activées dans ce build
 ```
+
+`run_app.sh` recompile les traductions avant de lancer l'application. Si vous la
+lancez directement avec `.venv/bin/gpx-video-editor` ou `python -m gpx_video_editor`,
+relancez `./compile_translations.sh` après toute modification des fichiers `.po`.
 
 Les tests Qt sélectionnent automatiquement le backend `offscreen` et n'ont pas
 besoin d'un affichage graphique. L'application, elle, nécessite une session
