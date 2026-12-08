@@ -17,16 +17,18 @@ installé.
 ## Installation locale
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -e ".[dev]"
+./setup_venv.sh
 ```
+
+Le script crée `.venv` si nécessaire, met à jour `pip` et installe le projet en mode
+éditable avec les dépendances de développement.
 
 ## Lancer l'application et les tests
 
 Depuis la racine du dépôt, utilisez les exécutables de `.venv` directement :
 
 ```bash
+./run_app.sh
 .venv/bin/gpx-video-editor
 .venv/bin/python -m gpx_video_editor  # autre façon de lancer l'application
 .venv/bin/python -m pytest           # tests automatisés
