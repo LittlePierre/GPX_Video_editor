@@ -9,6 +9,8 @@ The parsing, editing, and MP4 export stages are implemented; progress is tracked
 - Python 3.12 or newer.
 - FFmpeg and ffprobe available in the `PATH`.
 - A graphical Qt session to run the application.
+- On Ubuntu/Debian, Qt's XCB platform plugin requires `libxcb-cursor0`:
+  `sudo apt install libxcb-cursor0`.
 
 Python dependencies are declared with fixed versions in `pyproject.toml`.
 PySide6 Addons provides Qt Multimedia for video playback; Qt WebEngine is not
@@ -41,6 +43,10 @@ manually:
 
 The script creates `.venv` if necessary, updates `pip`, and installs the project in
 editable mode with the development dependencies.
+On Ubuntu/Debian, if creating or repairing the virtual environment fails, install
+`python3-venv` (or the package matching your Python version, such as
+`python3.12-venv`), then rerun the script. `python3-pip` alone does not provide `pip`
+inside `.venv`.
 
 ## Run the application and tests
 

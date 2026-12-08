@@ -33,6 +33,18 @@ else
     echo "Environnement virtuel existant : $VENV_DIR"
 fi
 
+if ! "$VENV_DIR/bin/python" -m pip --version >/dev/null 2>&1; then
+    echo "pip est absent de .venv ; tentative de réparation avec ensurepip..."
+    if ! "$VENV_DIR/bin/python" -m ensurepip --upgrade; then
+        PYTHON_VERSION="$("$VENV_DIR/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+        echo "Erreur : impossible d'installer pip dans .venv." >&2
+        echo "Sur Ubuntu/Debian, installez le paquet correspondant :" >&2
+        echo "  sudo apt install python${PYTHON_VERSION}-venv" >&2
+        echo "Puis relancez ./setup_venv.sh." >&2
+        exit 1
+    fi
+fi
+
 "$VENV_DIR/bin/python" -m pip install --upgrade pip
 "$VENV_DIR/bin/python" -m pip install -e "$PROJECT_ROOT[dev]"
 "$PROJECT_ROOT/compile_translations.sh"
