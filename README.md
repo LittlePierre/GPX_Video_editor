@@ -14,6 +14,27 @@ Les dépendances Python sont déclarées avec versions fixes dans `pyproject.tom
 PySide6 Addons fournit Qt Multimedia pour la lecture vidéo ; Qt WebEngine n'est pas
 installé.
 
+## Langues
+
+L'interface démarre en anglais par défaut. Le menu « Language » permet de choisir
+l'anglais, le français, l'espagnol ou l'allemand ; redémarrez l'application pour
+appliquer le changement. Le choix est conservé dans les paramètres de l'application.
+
+Les traductions sont maintenues dans `src/gpx_video_editor/locale/*/LC_MESSAGES/*.po`.
+Le module `gettext` de Python est utilisé à l'exécution ; il n'est pas nécessaire
+d'installer `python-gettext` dans `.venv`. Les catalogues `.mo` compilés sont inclus
+dans le paquet. Après une modification d'un fichier `.po`, compilez les catalogues
+avec GNU gettext. Le français reste le texte source de l'interface et n'a donc
+pas besoin de traduire à nouveau les chaînes françaises :
+
+```bash
+for language in en fr es de; do
+  msgfmt --check --check-format \
+    -o "src/gpx_video_editor/locale/$language/LC_MESSAGES/gpx_video_editor.mo" \
+    "src/gpx_video_editor/locale/$language/LC_MESSAGES/gpx_video_editor.po"
+done
+```
+
 ## Installation locale
 
 ```bash

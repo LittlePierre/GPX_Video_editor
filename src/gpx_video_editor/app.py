@@ -6,6 +6,7 @@ from typing import TextIO
 
 from PySide6.QtCore import (
     QMessageLogContext,
+    QSettings,
     QStandardPaths,
     QtMsgType,
     qInstallMessageHandler,
@@ -13,6 +14,7 @@ from PySide6.QtCore import (
 from PySide6.QtWidgets import QApplication
 
 from gpx_video_editor.editor_window import EditorWindow, _configure_video_backend
+from gpx_video_editor.i18n import SUPPORTED_LANGUAGES, configure_language
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +74,13 @@ def main() -> int:
     _configure_video_backend()
     application = QApplication(sys.argv)
     application.setApplicationName("gpx-video-editor")
+    application.setOrganizationName("gpx-video-editor")
+    settings = QSettings()
+    language = settings.value("language", "en", type=str)
+    if language not in SUPPORTED_LANGUAGES:
+        language = "en"
+        settings.setValue("language", language)
+    configure_language(language)
     log_directory = QStandardPaths.writableLocation(
         QStandardPaths.StandardLocation.AppLocalDataLocation
     )

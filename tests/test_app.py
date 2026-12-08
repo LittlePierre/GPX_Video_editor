@@ -93,6 +93,16 @@ def test_minimal_window_can_be_created(qapp):
     window = create_main_window()
     assert window.windowTitle() == "GPX Tagged Video"
     assert not window.preserve_source_settings.isChecked()
+    language_menu = next(
+        action.menu() for action in window.menuBar().actions() if action.text() == "Language"
+    )
+    assert [action.text() for action in language_menu.actions()] == [
+        "English",
+        "Français",
+        "Español",
+        "Deutsch",
+    ]
+    assert language_menu.actions()[0].isChecked()
     window.close()
 
 
@@ -148,7 +158,7 @@ def test_media_errors_are_logged_with_context(qapp, caplog):
 
     assert "Qt Multimedia error" in caplog.text
     assert "decoding failed" in caplog.text
-    assert "Erreur de lecture : decoding failed" == window.status_label.text()
+    assert "Playback error: decoding failed" == window.status_label.text()
     window.close()
 
 
@@ -174,7 +184,7 @@ def test_loads_media_associates_range_and_maps_both_directions(qapp, tmp_path):
     assert window.mapping_for_current_range().video_duration == pytest.approx(1.0)
     assert window.gpx_time_for_video(0.7) == pair.gpx.start + timedelta(seconds=0.5)
     assert window.video_time_for_gpx(pair.gpx.start + timedelta(seconds=0.5)) == pytest.approx(0.7)
-    assert "Écart GPX − vidéo" in window.summary_text()
+    assert "GPX − video difference" in window.summary_text()
     window.close()
 
 
@@ -214,7 +224,7 @@ def test_video_export_runs_in_background_and_publishes_verified_output(qapp, tmp
     assert window._export_thread is None
     assert destination.is_file()
     assert probe_video(destination).codec_name == "h264"
-    assert "Export MP4 vérifié" in window.status_label.text()
+    assert "Verified MP4 export" in window.status_label.text()
     window.close()
 
 
@@ -280,7 +290,7 @@ def test_selected_range_falls_back_to_global_preview_outside_its_bounds(qapp, tm
 
     assert window.track_view._current_time == document.points[0].time + timedelta(seconds=1.5)
     assert window.track_view._global_preview
-    assert "aperçu global" in window.mapping_context_label.text().lower()
+    assert "full preview" in window.mapping_context_label.text().lower()
     assert window.mapping_for_navigation().pair.id == "full-preview"
 
     window.gpx_timeline.positionSelected.emit(1.8)
@@ -336,7 +346,7 @@ def test_invalid_edit_keeps_draft_visible_and_disables_saving(qapp, tmp_path):
     assert window.range_pair == pair
     assert window.video_start.value() == 1.5
     assert not window.associate_button.isEnabled()
-    assert "Bornes invalides" in window.association_validation_label.text()
+    assert "Invalid boundaries" in window.association_validation_label.text()
     assert window.range_editor.ranges[0] == pair
     window.close()
 
@@ -376,8 +386,8 @@ def test_duration_match_reports_insufficient_gpx_without_clamping_the_draft(qapp
 
     assert window.gpx_start.value() == pytest.approx(1.8)
     assert window.gpx_end.value() == pytest.approx(1.9)
-    assert "Alignement impossible" in window.association_validation_label.text()
-    assert "Aucune borne n'a été modifiée" in window.association_validation_label.text()
+    assert "Cannot match durations" in window.association_validation_label.text()
+    assert "No boundaries were changed" in window.association_validation_label.text()
     window.close()
 
 
@@ -591,7 +601,7 @@ def test_project_reports_moved_source(qapp, tmp_path):
     window.save_project(project_path)
     video_path.unlink()
 
-    with pytest.raises(ProjectError, match="déplacée|manquante"):
+    with pytest.raises(ProjectError, match="moved or is missing"):
         window.open_project(project_path)
     window.close()
 

@@ -1,0 +1,451 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: gpx-tagged-video 0.1.0\n"
+"PO-Revision-Date: 2026-12-08 19:25+0100\n"
+"Last-Translator: GPX Tagged Video contributors\n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "GPX Tagged Video"
+msgstr "GPX Tagged Video"
+
+msgid "Chargez une trace GPX"
+msgstr "GPX-Track laden"
+
+msgid "Aucune coordonnée valide à afficher"
+msgstr "Keine gültigen Koordinaten zum Anzeigen"
+
+msgid "Vidéo : non chargée"
+msgstr "Video: nicht geladen"
+
+msgid "GPX : non chargé"
+msgstr "GPX: nicht geladen"
+
+msgid "Durée : — | Dimensions : — | Fréquence : —"
+msgstr "Dauer: — | Abmessungen: — | Bildrate: —"
+
+msgid "Points : — | Durée : —"
+msgstr "Punkte: — | Dauer: —"
+
+msgid "Chargez une vidéo MP4 et une trace GPX."
+msgstr "MP4-Video und GPX-Track laden."
+
+msgid "Les avertissements de fichiers apparaîtront ici."
+msgstr "Dateiwarnungen werden hier angezeigt."
+
+msgid "Afficher OpenStreetMap (internet ; zone consultée transmise)"
+msgstr "OpenStreetMap anzeigen (Internet; angezeigter Bereich wird übermittelt)"
+
+msgid "© OpenStreetMap contributors · données sous licence ODbL 1.0"
+msgstr "© OpenStreetMap-Mitwirkende · Daten unter ODbL 1.0 lizenziert"
+
+msgid "Molette : zoom · bouton droit/milieu : déplacer · glisser le marqueur : naviguer"
+msgstr "Mausrad: Zoom · rechte/mittlere Taste: verschieben · Markierung ziehen: navigieren"
+
+msgid "Aperçu global — aucune association sélectionnée."
+msgstr "Gesamtvorschau — kein Bereich ausgewählt."
+
+msgid "Lire"
+msgstr "Wiedergabe"
+
+msgid "Image précédente"
+msgstr "Vorheriges Einzelbild"
+
+msgid "Image suivante"
+msgstr "Nächstes Einzelbild"
+
+msgid "Définir le début vidéo"
+msgstr "Videostart festlegen"
+
+msgid "Définir la fin vidéo"
+msgstr "Videoende festlegen"
+
+msgid "Définir le début GPX"
+msgstr "GPX-Start festlegen"
+
+msgid "Définir la fin GPX"
+msgstr "GPX-Ende festlegen"
+
+msgid "Enregistrer l'association"
+msgstr "Bereich speichern"
+
+msgid "Faire correspondre les durées"
+msgstr "Dauern angleichen"
+
+msgid "Garde le début GPX actuel et ajuste sa fin à la durée vidéo. Le brouillon n'est pas enregistré automatiquement."
+msgstr "Der aktuelle GPX-Start bleibt erhalten und das Ende wird an die Videodauer angepasst. Der Entwurf wird nicht automatisch gespeichert."
+
+msgid "Récapitulatif"
+msgstr "Zusammenfassung"
+
+msgid "Exporter la vidéo MP4"
+msgstr "MP4-Video exportieren"
+
+msgid "Exporter le GPX"
+msgstr "GPX exportieren"
+
+msgid "Créer XML Incyclist"
+msgstr "Incyclist-XML erstellen"
+
+msgid "Conserver les paramètres vidéo d'origine (copie sans réencodage, précision vérifiée)"
+msgstr "Ursprüngliche Videoeinstellungen beibehalten (ohne Neukodierung kopieren, Genauigkeit geprüft)"
+
+msgid "Activé : conserve les codecs et paramètres des flux. L'export est refusé si les images-clés entraînent un écart de durée supérieur à 0,50 s. Désactivé par défaut : réencode en H.264/AAC pour couper à l'image près."
+msgstr "Aktiviert: Codecs und Stream-Einstellungen bleiben erhalten. Der Export wird abgelehnt, wenn Keyframes eine Zeitabweichung von mehr als 0,50 s verursachen. Standardmäßig deaktiviert: Neukodierung mit H.264/AAC für bildgenaue Schnitte."
+
+msgid "Aucune plage associée."
+msgstr "Keine gespeicherten Bereiche."
+
+msgid "Chargez les deux médias."
+msgstr "Beide Mediendateien laden."
+
+msgid "Ajustement précis"
+msgstr "Feineinstellung"
+
+msgid "Nouvelle plage"
+msgstr "Neuer Bereich"
+
+msgid "Supprimer"
+msgstr "Löschen"
+
+msgid "Monter"
+msgstr "Nach oben"
+
+msgid "Descendre"
+msgstr "Nach unten"
+
+msgid "Annuler"
+msgstr "Rückgängig"
+
+msgid "Rétablir"
+msgstr "Wiederholen"
+
+msgid "Fichier"
+msgstr "Datei"
+
+msgid "Ouvrir un projet…"
+msgstr "Projekt öffnen…"
+
+msgid "Enregistrer le projet…"
+msgstr "Projekt speichern…"
+
+msgid "Langue"
+msgstr "Sprache"
+
+msgid "Ouvrir une vidéo MP4…"
+msgstr "MP4-Video öffnen…"
+
+msgid "Ouvrir une trace GPX…"
+msgstr "GPX-Track öffnen…"
+
+msgid "Ligne de temps vidéo"
+msgstr "Video-Zeitleiste"
+
+msgid "Ligne de temps GPX (temps écoulé)"
+msgstr "GPX-Zeitleiste (verstrichene Zeit)"
+
+msgid "Début vidéo (secondes)"
+msgstr "Videostart (Sekunden)"
+
+msgid "Fin vidéo (secondes)"
+msgstr "Videoende (Sekunden)"
+
+msgid "Début GPX depuis le premier point"
+msgstr "GPX-Start ab dem ersten Punkt"
+
+msgid "Fin GPX depuis le premier point"
+msgstr "GPX-Ende ab dem ersten Punkt"
+
+msgid "Language changed"
+msgstr "Sprache geändert"
+
+msgid "Restart the application to apply the selected language."
+msgstr "Starten Sie die Anwendung neu, um die ausgewählte Sprache zu übernehmen."
+
+msgid "Fond de carte: "
+msgstr "Karte: "
+
+msgid "Vidéo : "
+msgstr "Video: "
+
+msgid "Vidéo :"
+msgstr "Video:"
+
+msgid "GPX :"
+msgstr "GPX:"
+
+msgid "Durée : {duration} | Dimensions : {dimensions} | Fréquence : {frame_rate}"
+msgstr "Dauer: {duration} | Abmessungen: {dimensions} | Bildrate: {frame_rate}"
+
+msgid "Vidéo"
+msgstr "Video"
+
+msgid "Vidéo chargée."
+msgstr "Video geladen."
+
+msgid "GPX : "
+msgstr "GPX: "
+
+msgid "Points : {count} | Durée : {duration}"
+msgstr "Punkte: {count} | Dauer: {duration}"
+
+msgid "GPX"
+msgstr "GPX"
+
+msgid "Trace GPX chargée."
+msgstr "GPX-Track geladen."
+
+msgid "Plages associées."
+msgstr "Bereiche gespeichert."
+
+msgid "Vidéo {video:.3f} s · GPX {gpx:.3f} s · écart {difference:+.3f} s"
+msgstr "Video {video:.3f} s · GPX {gpx:.3f} s · Abweichung {difference:+.3f} s"
+
+msgid "Bornes invalides — {error} L'association ne peut pas être enregistrée."
+msgstr "Ungültige Grenzen — {error} Der Bereich kann nicht gespeichert werden."
+
+msgid "Nouvelle association — non enregistrée"
+msgstr "Neuer Bereich — nicht gespeichert"
+
+msgid "Association enregistrée sélectionnée"
+msgstr "Gespeicherten Bereich ausgewählt"
+
+msgid "Modification non enregistrée"
+msgstr "Änderungen nicht gespeichert"
+
+msgid "{state}\nVideo {video:.3f} s · GPX {gpx:.3f} s · GPX − video difference {difference:+.3f} s"
+msgstr "{state}\nVideo {video:.3f} s · GPX {gpx:.3f} s · Abweichung GPX − Video {difference:+.3f} s"
+
+msgid "Bornes valides. Correspondance linéaire entre les bornes ; la vidéo conserve sa vitesse normale."
+msgstr "Gültige Grenzen. Lineare Zuordnung zwischen den Grenzen; das Video wird in normaler Geschwindigkeit abgespielt."
+
+msgid "Mettre à jour l'association"
+msgstr "Bereich aktualisieren"
+
+msgid "Chargez une vidéo mesurable et une trace GPX avant d'aligner les durées."
+msgstr "Laden Sie ein Video mit messbarer Dauer und einen GPX-Track, bevor Sie die Dauern angleichen."
+
+msgid "La plage vidéo doit avoir une durée strictement positive avant de faire correspondre les durées."
+msgstr "Der Videobereich muss eine positive Dauer haben, bevor die Dauern angeglichen werden."
+
+msgid "Alignement impossible : il ne reste que {available:.3f} s de GPX après le début choisi, contre {video:.3f} s pour la vidéo. Aucune borne n'a été modifiée ; avancez le début GPX ou raccourcissez la plage vidéo."
+msgstr "Dauern können nicht angeglichen werden: Nach dem gewählten Start sind nur {available:.3f} s GPX übrig, gegenüber {video:.3f} s Video. Es wurden keine Grenzen geändert; verschieben Sie den GPX-Start nach vorne oder kürzen Sie den Videobereich."
+
+msgid "Fin GPX ajustée au début choisi pour obtenir {duration:.3f} s. Vérifiez le brouillon avant de l'enregistrer."
+msgstr "Das GPX-Ende wurde an den gewählten Start angepasst, um {duration:.3f} s zu erhalten. Prüfen Sie den Entwurf vor dem Speichern."
+
+msgid "Aperçu GPX indisponible : vérifiez la durée vidéo et les horodatages GPX."
+msgstr "GPX-Vorschau nicht verfügbar: Prüfen Sie die Videodauer und die GPX-Zeitstempel."
+
+msgid "Hors de l'association sélectionnée — aperçu global. Ce repère n'est pas une synchronisation validée."
+msgstr "Außerhalb des ausgewählten Bereichs — Gesamtvorschau. Diese Markierung ist keine bestätigte Synchronisierung."
+
+msgid "Dans l'association sélectionnée — correspondance linéaire entre ses bornes."
+msgstr "Innerhalb des ausgewählten Bereichs — lineare Zuordnung zwischen den Grenzen."
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Erreur de lecture : "
+msgstr "Wiedergabefehler: "
+
+msgid "Ouvrir une vidéo"
+msgstr "Video öffnen"
+
+msgid "Vidéos MP4 (*.mp4);;Tous les fichiers (*)"
+msgstr "MP4-Videos (*.mp4);;Alle Dateien (*)"
+
+msgid "Chargement de la vidéo impossible"
+msgstr "Video konnte nicht geladen werden"
+
+msgid "Ouvrir une trace GPX"
+msgstr "GPX-Track öffnen"
+
+msgid "Traces GPX (*.gpx);;Tous les fichiers (*)"
+msgstr "GPX-Tracks (*.gpx);;Alle Dateien (*)"
+
+msgid "Chargement du GPX impossible"
+msgstr "GPX konnte nicht geladen werden"
+
+msgid "Plage invalide"
+msgstr "Ungültiger Bereich"
+
+msgid "Récapitulatif indisponible"
+msgstr "Zusammenfassung nicht verfügbar"
+
+msgid "Récapitulatif de la plage"
+msgstr "Bereichszusammenfassung"
+
+msgid "Exporter les plages vidéo"
+msgstr "Videobereiche exportieren"
+
+msgid "Vidéo MP4 (*.mp4)"
+msgstr "MP4-Video (*.mp4)"
+
+msgid "Remplacer le fichier ?"
+msgstr "Datei ersetzen?"
+
+msgid "Le fichier existe déjà :\n{path}\n\nVoulez-vous le remplacer ?"
+msgstr "Die Datei ist bereits vorhanden:\n{path}\n\nMöchten Sie sie ersetzen?"
+
+msgid "Exporter les plages GPX"
+msgstr "GPX-Bereiche exportieren"
+
+msgid "Trace GPX (*.gpx)"
+msgstr "GPX-Track (*.gpx)"
+
+msgid "Export GPX impossible"
+msgstr "GPX-Export fehlgeschlagen"
+
+msgid "Export GPX vérifié : "
+msgstr "GPX-Export geprüft: "
+
+msgid "Export GPX terminé"
+msgstr "GPX-Export abgeschlossen"
+
+msgid "Trace exportée et vérifiée :\n{path}\n{points} points, {segments} segments\nDurée recalculée : {duration:.3f} s\n\nFrontières interpolées : {interpolated} (interpolation linéaire des coordonnées et de l'altitude uniquement).\n\nLa sortie ne contient que les coordonnées, l'altitude disponible et les nouveaux horodatages. Métadonnées et extensions sont exclues."
+msgstr "Track exportiert und geprüft:\n{path}\n{points} Punkte, {segments} Segmente\nNeu berechnete Dauer: {duration:.3f} s\n\nInterpolierte Grenzen: {interpolated} (nur lineare Interpolation von Koordinaten und Höhe).\n\nDie Ausgabe enthält nur Koordinaten, verfügbare Höhen und neue Zeitstempel. Metadaten und Erweiterungen sind ausgeschlossen."
+
+msgid "Choisir la vidéo MP4 exportée"
+msgstr "Exportiertes MP4-Video auswählen"
+
+msgid "Choisir la trace GPX exportée"
+msgstr "Exportierten GPX-Track auswählen"
+
+msgid "Créer le fichier XML Incyclist"
+msgstr "Incyclist-XML-Datei erstellen"
+
+msgid "XML (*.xml)"
+msgstr "XML (*.xml)"
+
+msgid "Création du XML Incyclist impossible"
+msgstr "Incyclist-XML konnte nicht erstellt werden"
+
+msgid "XML Incyclist vérifié : "
+msgstr "Incyclist-XML geprüft: "
+
+msgid "XML Incyclist créé"
+msgstr "Incyclist-XML erstellt"
+
+msgid "Fichier XML vérifié :\n{path}\n\nVidéo : {video}\nGPX : {gpx}\nFramerate mesuré : {rate:g} i/s\nFrames : {frames} (1–{frames})\n\nLa compatibilité avec l'importeur Incyclist n'a pas été vérifiée."
+msgstr "XML-Datei geprüft:\n{path}\n\nVideo: {video}\nGPX: {gpx}\nGemessene Bildrate: {rate:g} fps\nEinzelbilder: {frames} (1–{frames})\n\nDie Kompatibilität mit dem Incyclist-Import wurde nicht geprüft."
+
+msgid "Préparation de l'export…"
+msgstr "Export wird vorbereitet…"
+
+msgid "Annuler l'export"
+msgstr "Export abbrechen"
+
+msgid "Export vidéo"
+msgstr "Videoexport"
+
+msgid "Export vidéo en cours…"
+msgstr "Videoexport läuft…"
+
+msgid "Annulation de l'export…"
+msgstr "Export wird abgebrochen…"
+
+msgid "Annulation de l'export vidéo…"
+msgstr "Videoexport wird abgebrochen…"
+
+msgid "Export MP4 vérifié : "
+msgstr "MP4-Export geprüft: "
+
+msgid "Vidéo exportée et vérifiée :\n{path}\nDurée mesurée : {duration}\nDurée des plages sélectionnées : {selected}"
+msgstr "Video exportiert und geprüft:\n{path}\nGemessene Dauer: {duration}\nDauer der ausgewählten Bereiche: {selected}"
+
+msgid "Les coupes sont limitées aux images-clés."
+msgstr "Schnitte sind auf Keyframes beschränkt."
+
+msgid "Export terminé"
+msgstr "Export abgeschlossen"
+
+msgid "Export annulé : "
+msgstr "Export abgebrochen: "
+
+msgid "Échec de l'export : "
+msgstr "Export fehlgeschlagen: "
+
+msgid "Export impossible"
+msgstr "Export fehlgeschlagen"
+
+msgid "Projet enregistré : "
+msgstr "Projekt gespeichert: "
+
+msgid "Une source du projet est déplacée ou manquante. Rechargez-la depuis son nouvel emplacement.\n"
+msgstr "Eine Projektquelle wurde verschoben oder fehlt. Verknüpfen Sie sie erneut an ihrem neuen Speicherort.\n"
+
+msgid "Projet rouvert : "
+msgstr "Projekt erneut geöffnet: "
+
+msgid "Enregistrer le projet"
+msgstr "Projekt speichern"
+
+msgid "Projet GPX Tagged Video (*.gpv.json *.json)"
+msgstr "GPX Tagged Video-Projekt (*.gpv.json *.json)"
+
+msgid "Enregistrement impossible"
+msgstr "Projekt konnte nicht gespeichert werden"
+
+msgid "Ouvrir un projet"
+msgstr "Projekt öffnen"
+
+msgid "Ouverture du projet impossible"
+msgstr "Projekt konnte nicht geöffnet werden"
+
+msgid "{index}. Vidéo {video} ({video_duration:.3f} s) | GPX {gpx} ({gpx_duration:.3f} s) | Δ {difference:+.3f} s"
+msgstr "{index}. Video {video} ({video_duration:.3f} s) | GPX {gpx} ({gpx_duration:.3f} s) | Δ {difference:+.3f} s"
+
+msgid "Vidéo : {video} ({video_duration:.3f} s)\nGPX écoulé : {gpx} ({gpx_duration:.3f} s)\nHorodatages GPX : {gpx_start} – {gpx_end}\nÉcart GPX − vidéo : {difference:+.3f} s"
+msgstr "Video: {video} ({video_duration:.3f} s)\nVerstrichene GPX-Zeit: {gpx} ({gpx_duration:.3f} s)\nGPX-Zeitstempel: {gpx_start} – {gpx_end}\nAbweichung GPX − Video: {difference:+.3f} s"
+
+msgid "Nouvelle plage : début calé sur la fin de la précédente ; durée précédente reprise dans les limites disponibles."
+msgstr "Neuer Bereich: Start am Ende des vorherigen Bereichs; vorherige Dauer innerhalb der verfügbaren Grenzen übernommen."
+
+msgid "Nouvelle plage : définissez les bornes, puis associez."
+msgstr "Neuer Bereich: Grenzen festlegen und speichern."
+
+msgid "Aucune plage sélectionnée."
+msgstr "Kein Bereich ausgewählt."
+
+msgid "Plage supprimée."
+msgstr "Bereich gelöscht."
+
+msgid "Ordre des plages modifié."
+msgstr "Reihenfolge der Bereiche geändert."
+
+msgid "Modification annulée."
+msgstr "Änderung rückgängig gemacht."
+
+msgid "Modification rétablie."
+msgstr "Änderung wiederhergestellt."
+
+msgid "Export en cours"
+msgstr "Export läuft"
+
+msgid "Attendez la fin de l'export ou annulez-le avant de fermer l'application."
+msgstr "Warten Sie, bis der Export abgeschlossen ist, oder brechen Sie ihn ab, bevor Sie die Anwendung schließen."
+
+msgid "Modifications non enregistrées"
+msgstr "Nicht gespeicherte Änderungen"
+
+msgid "Le montage contient des modifications non enregistrées.\nQuitter l'application ?"
+msgstr "Das Projekt enthält nicht gespeicherte Änderungen.\nAnwendung beenden?"
+
+msgid "Ligne de temps {source} graduée. Cliquez pour naviguer ; glissez les poignées D/F pour ajuster les bornes."
+msgstr "{source}-Zeitleiste mit Markierungen. Klicken zum Navigieren; Start-/Endgriffe ziehen, um die Grenzen anzupassen."
+
+msgid "Position courante : "
+msgstr "Aktuelle Position: "
+
+msgid "Copie sans réencodage ; refusée si l'écart de durée dépasse ±0,50 s."
+msgstr "Kopieren ohne Neukodierung; abgelehnt, wenn die Zeitabweichung über ±0,50 s liegt."
+
+msgid "Réencodage H.264/AAC ; précision à l'image, tolérance de durée ±0,50 s."
+msgstr "Neukodierung mit H.264/AAC; bildgenau, Zeittoleranz ±0,50 s."
+
+msgid "Vidéo source : {video}\nTrace source : {gpx}\nPlages vidéo exportées (ordre de la liste) : {count} ({selected_duration:.3f} s au total)\nPlage vidéo : {video_start:.3f}–{video_end:.3f} s ({video_duration:.3f} s)\nPlage GPX : {gpx_start} – {gpx_end} ({gpx_duration:.3f} s)\nÉcart GPX − vidéo : {difference:+.3f} s\nMode d'export : {encoding}"
+msgstr "Quellvideo: {video}\nQuelltrack: {gpx}\nExportierte Videobereiche (Listenreihenfolge): {count} ({selected_duration:.3f} s insgesamt)\nVideobereich: {video_start:.3f}–{video_end:.3f} s ({video_duration:.3f} s)\nGPX-Bereich: {gpx_start} – {gpx_end} ({gpx_duration:.3f} s)\nAbweichung GPX − Video: {difference:+.3f} s\nExportmodus: {encoding}"

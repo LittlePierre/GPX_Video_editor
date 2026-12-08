@@ -4,6 +4,8 @@ from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from gpx_video_editor.i18n import _
+
 
 class RangeTimeline(QWidget):
     positionSelected = Signal(float)
@@ -22,8 +24,10 @@ class RangeTimeline(QWidget):
         self.setMaximumHeight(76)
         self.setMouseTracking(True)
         self.setToolTip(
-            f"Ligne de temps {source_name.lower()} graduée. "
-            "Cliquez pour naviguer ; glissez les poignées D/F pour ajuster les bornes."
+            _(
+                "Ligne de temps {source} graduée. "
+                "Cliquez pour naviguer ; glissez les poignées D/F pour ajuster les bornes."
+            ).format(source=source_name.lower())
         )
 
     def set_state(
@@ -51,7 +55,7 @@ class RangeTimeline(QWidget):
         painter.drawText(
             8,
             14,
-            f"Position courante : {_format_seconds(self._position)}",
+            _("Position courante : ") + _format_seconds(self._position),
         )
         if self._duration <= 0:
             return
