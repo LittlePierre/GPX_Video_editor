@@ -41,6 +41,11 @@ from PySide6.QtWidgets import (
 
 from gpx_video_editor.gpx_export import GpxExportError, GpxExportResult, export_gpx_ranges
 from gpx_video_editor.gpx_io import GpxDocument, GpxParseError, GpxPoint, parse_gpx
+from gpx_video_editor.incyclist_xml import (
+    IncyclistXmlError,
+    IncyclistXmlResult,
+    export_incyclist_xml,
+)
 from gpx_video_editor.media_probe import VideoMetadata, VideoProbeError, probe_video
 from gpx_video_editor.project_io import (
     ProjectError,
@@ -615,6 +620,7 @@ class EditorWindow(QMainWindow):
         self.summary_button = QPushButton("Récapitulatif")
         self.export_button = QPushButton("Exporter la vidéo MP4")
         self.export_gpx_button = QPushButton("Exporter le GPX")
+        self.export_incyclist_xml_button = QPushButton("Créer XML Incyclist")
         self.preserve_source_settings = QCheckBox(
             "Conserver les paramètres vidéo d'origine (copie sans réencodage, précision vérifiée)"
         )
@@ -749,6 +755,7 @@ class EditorWindow(QMainWindow):
         action_row.addWidget(self.summary_button)
         action_row.addWidget(self.export_button)
         action_row.addWidget(self.export_gpx_button)
+        action_row.addWidget(self.export_incyclist_xml_button)
         action_row.addWidget(self.range_summary, 1)
         root.addLayout(action_row)
         root.addWidget(self.preserve_source_settings)
@@ -772,6 +779,7 @@ class EditorWindow(QMainWindow):
         self.summary_button.clicked.connect(self._show_summary)
         self.export_button.clicked.connect(self._choose_export_destination)
         self.export_gpx_button.clicked.connect(self._choose_gpx_export_destination)
+        self.export_incyclist_xml_button.clicked.connect(self._choose_incyclist_xml_inputs)
         self.new_range_button.clicked.connect(self._new_range)
         self.remove_range_button.clicked.connect(self._remove_selected_range)
         self.move_up_button.clicked.connect(lambda: self._move_selected_range(-1))
@@ -1004,6 +1012,21 @@ class EditorWindow(QMainWindow):
         return export_gpx_ranges(
             self.gpx_document,
             self.range_editor.ranges,
+            destination,
+            overwrite=overwrite,
+        )
+
+    def export_incyclist_xml_to(
+        self,
+        video_path: str | Path,
+        gpx_path: str | Path,
+        destination: str | Path,
+        *,
+        overwrite: bool = False,
+    ) -> IncyclistXmlResult:
+        return export_incyclist_xml(
+            video_path,
+            gpx_path,
             destination,
             overwrite=overwrite,
         )
@@ -1464,6 +1487,71 @@ class EditorWindow(QMainWindow):
             "et les nouveaux horodatages. Métadonnées et extensions sont exclues.",
         )
 
+    def _choose_incyclist_xml_inputs(self) -> None:
+        if self._export_thread is not None:
+            return
+        video_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Choisir la vidéo MP4 exportée",
+            "",
+            "Vidéo MP4 (*.mp4)",
+        )
+        if not video_path:
+            return
+        gpx_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Choisir la trace GPX exportée",
+            "",
+            "Trace GPX (*.gpx)",
+        )
+        if not gpx_path:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Créer le fichier XML Incyclist",
+            f"{Path(video_path).stem}.xml",
+            "XML (*.xml)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".xml":
+            destination = destination.with_suffix(".xml")
+        overwrite = False
+        if destination.exists():
+            answer = QMessageBox.question(
+                self,
+                "Remplacer le fichier ?",
+                f"Le fichier existe déjà :\n{destination}\n\nVoulez-vous le remplacer ?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            overwrite = True
+        try:
+            result = self.export_incyclist_xml_to(
+                video_path,
+                gpx_path,
+                destination,
+                overwrite=overwrite,
+            )
+        except (OSError, IncyclistXmlError, ValueError) as error:
+            logger.exception("Échec de la création du XML Incyclist vers %s", destination)
+            self._show_error("Création du XML Incyclist impossible", error)
+            return
+        logger.info("XML Incyclist créé et vérifié : %s", result.path)
+        self.status_label.setText(f"XML Incyclist vérifié : {result.path}")
+        QMessageBox.information(
+            self,
+            "XML Incyclist créé",
+            f"Fichier XML vérifié :\n{result.path}\n\n"
+            f"Vidéo : {result.video_path}\nGPX : {result.gpx_path}\n"
+            f"Framerate mesuré : {result.frame_rate:g} i/s\n"
+            f"Frames : {result.frame_count} (1–{result.frame_count})\n\n"
+            "La compatibilité avec l'importeur Incyclist n'a pas été vérifiée.",
+        )
+
     def _start_video_export(self, destination: Path, *, overwrite: bool) -> None:
         if self.range_editor is None or self.video_metadata is None:
             return
@@ -1497,6 +1585,7 @@ class EditorWindow(QMainWindow):
         self._export_thread.finished.connect(self._video_export_thread_finished)
         self.export_button.setEnabled(False)
         self.export_gpx_button.setEnabled(False)
+        self.export_incyclist_xml_button.setEnabled(False)
         self.status_label.setText("Export vidéo en cours…")
         self._export_dialog.show()
         self._export_thread.start()
@@ -1681,6 +1770,7 @@ class EditorWindow(QMainWindow):
         export_available = has_ranges and self._export_thread is None
         self.export_button.setEnabled(export_available)
         self.export_gpx_button.setEnabled(export_available and self.gpx_document is not None)
+        self.export_incyclist_xml_button.setEnabled(self._export_thread is None)
 
     def _new_range(self) -> None:
         previous_range = (

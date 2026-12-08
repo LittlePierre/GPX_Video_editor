@@ -4,12 +4,13 @@ Dernière mise à jour : 2026-12-08
 
 ## État général
 
-- **Avancement :** Étapes 0 à 8 terminées et vérifiées par tests automatisés.
-- **Prochaine étape :** Étape 9 - XML Incyclist.
+- **Avancement :** Étapes 0 à 9 terminées et vérifiées par tests automatisés.
+- **Prochaine étape :** Étape 10 - Consolidation qualité.
 - **Étape 5 :** Navigation synchronisée terminée.
 - **Étape 6 :** Montage complet terminé.
 - **Étape 6 bis :** Ergonomie d'association des plages, lignes de temps et aperçu global terminés.
-- **Étapes 9 à 10 :** non commencées.
+- **Étape 9 :** XML Incyclist terminée.
+- **Étape 10 :** non commencée.
 - **Dépôt Git :** étape 6 commitée et poussée par l'utilisateur.
 
 ## Décisions de l'étape 0
@@ -94,7 +95,7 @@ Résultats :
 
 ## Suite
 
-Étape suivante : génération XML Incyclist (Étape 9).
+Étape suivante : consolidation qualité (Étape 10).
 
 ## Étape 2 - Parsing GPX
 
@@ -270,3 +271,25 @@ Résultats :
 - Essai sur les deux GPX fournis : 1783 et 4133 points exportés ; l'analyse XML
   confirme l'absence de métadonnées et d'extensions et ne retrouve que les champs
   de position, altitude et nouveau temps.
+
+## Étape 9 - XML Incyclist
+
+- Nouveau service `incyclist_xml.py` : génère et vérifie le XML de contrôle à
+  partir des chemins de la vidéo MP4 et du GPX exportés.
+- Les chemins sont relatifs au dossier du XML ; le framerate mesuré et le nombre
+  d'images rapporté par ffprobe alimentent `framerate`, `start-frame` (1) et
+  `end-frame`. En l'absence du nombre d'images dans les métadonnées, ffprobe
+  compte les images décodées.
+- Un identifiant UUID est créé pour chaque XML. Le service peut reprendre un
+  modèle XML fourni en préservant les éléments `informations`; l'interface utilise
+  un modèle neutre pour éviter de recopier les informations propres aux médias
+  tiers de l'exemple.
+- L'interface « Créer XML Incyclist » demande la vidéo et la trace exportées,
+  confirme avant remplacement et signale que la compatibilité avec Incyclist
+  n'a pas été vérifiée.
+- Tests ciblés : XML valide, chemins accentués et caractères réservés, framerate
+  et frames vérifiés sur une vidéo synthétique, identifiant unique, conservation
+  des informations optionnelles du modèle et refus d'écrasement.
+- Vérification : `.venv/bin/python -m pytest -q` — 68 tests réussis ;
+  `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .`,
+  `git diff --check` et `.venv/bin/python -m build` réussis.

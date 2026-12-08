@@ -117,6 +117,16 @@ uniquement dans un segment source. Le fichier ne contient ni métadonnées, ni n
 ni fréquence cardiaque, puissance, cadence ou vitesse. Les sources ne sont jamais
 remplacées ; un export existant demande confirmation.
 
+« Créer XML Incyclist » demande une vidéo MP4 et un GPX déjà exportés, puis crée
+le fichier de contrôle XML à côté de l'emplacement choisi. Les chemins relatifs
+pointent vers les fichiers sélectionnés ; le framerate et le nombre d'images
+proviennent de la vidéo vérifiée, avec les frames numérotées à partir de 1.
+Un modèle XML fourni peut être utilisé par l'API Python et ses éléments
+`informations` sont conservés ; l'interface crée un modèle neutre pour éviter de
+reprendre les métadonnées d'un parcours d'exemple. L'écriture est vérifiée avant
+publication et un XML existant demande confirmation. La compatibilité avec
+l'importeur Incyclist n'a pas été vérifiée.
+
 ## Montage multi-plages
 
 Le bouton « Nouvelle plage » ajoute une association à partir des bornes vidéo et
