@@ -55,6 +55,12 @@ gpx-video-editor
 python -m pytest
 ```
 
+Les journaux de l'application et de Qt sont enregistrés dans le dossier de
+données locales de l'application, dans `gpx-video-editor.log` (sous Linux :
+`~/.local/share/gpx-video-editor/gpx-video-editor.log`). Les messages FFmpeg
+natif sont séparés dans `gpx-video-editor-native.log`. La console n'affiche que
+les erreurs applicatives ; les avertissements restent dans les fichiers.
+
 ## Analyse des vidéos
 
 Le service `gpx_video_editor.media_probe.probe_video(path)` utilise `ffprobe` pour lire le codec, la résolution, les fréquences d'images et le nombre d'images s'ils sont disponibles. La durée est calculée à partir des PTS et durées de paquets vidéo, sans décoder la vidéo ni se fier à la durée du conteneur. Les métadonnées absentes sont signalées dans `VideoMetadata.warnings`; un chemin absent ou un fichier illisible produit une erreur explicite.
@@ -93,11 +99,18 @@ avec un tracé GPX utilisable hors connexion. Avant l'association d'une plage, l
 marqueur suit la correspondance linéaire entre la durée complète de la vidéo et celle
 de la trace ; après association, il suit la plage sélectionnée.
 
-« Exporter la vidéo MP4 » réencode la plage en H.264/AAC, vérifie les métadonnées,
-la durée (tolérance de ±0,50 s) et le décodage complet avant de publier le fichier.
-Les sources ne sont pas modifiées et un fichier de destination existant demande
-confirmation. Cette première étape exporte uniquement la vidéo ; l'export GPX sera
-implémenté à l'étape 8.
+« Exporter la vidéo MP4 » assemble toutes les plages enregistrées dans l'ordre de la
+liste. Par défaut, l'export réencode en H.264/AAC pour couper à l'image près
+(tolérance de durée ±0,50 s). Cochez « Conserver les paramètres vidéo d'origine »
+pour copier les flux sans réencodage : les codecs et paramètres sont conservés,
+mais les coupes sont limitées aux images-clés. En mode copie, chaque segment est
+mesuré : si les images-clés
+produisent un écart supérieur à ±0,50 s, l'export est refusé avec l'instruction de
+choisir le réencodage, afin d'éviter d'inclure un long passage non sélectionné.
+L'export est vérifié avec ffprobe et par un décodage complet avant publication ; la
+progression est affichée et l'opération peut être annulée. Les sources ne sont pas
+modifiées et un fichier de destination existant demande confirmation. L'export GPX
+reste prévu à l'étape 8.
 
 ## Montage multi-plages
 
@@ -143,6 +156,17 @@ peuvent s'appliquer). Le tracé reste visible si le réseau ou le service de tui
 indisponible. Les tuiles sont dessinées avec leurs coordonnées fractionnaires pour
 rester alignées sur la projection du tracé ; pendant un changement de zoom, une tuile
 parente en cache sert de fond provisoire jusqu'à l'arrivée de la tuile demandée.
+
+Sous Linux, le décodage vidéo matériel de Qt FFmpeg est désactivé par défaut afin
+de contourner les erreurs de synchronisation des surfaces signalées par certains
+pilotes (notamment VAAPI). Le réglage Qt privé
+`QT_FFMPEG_DECODING_HW_DEVICE_TYPES` peut être défini avant le lancement pour
+choisir explicitement des périphériques matériels. Pour obtenir les traces de
+diagnostic détaillées de FFmpeg et de Qt Multimedia :
+
+```bash
+QT_FFMPEG_DEBUG=1 QT_LOGGING_RULES="*.ffmpeg.*=true" gpx-video-editor
+```
 
 ## Repérage et association des plages
 

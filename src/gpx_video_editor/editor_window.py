@@ -1,10 +1,14 @@
+import logging
 import math
+import os
+import sys
+import threading
 from datetime import datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QPointF, QRectF, QStandardPaths, Qt, QUrl, Signal
+from PySide6.QtCore import QPointF, QRectF, QStandardPaths, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -25,6 +29,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -50,7 +55,17 @@ from gpx_video_editor.ranges import (
     VideoRange,
 )
 from gpx_video_editor.timeline import RangeTimeline
-from gpx_video_editor.video_export import VideoExportError, export_video_range
+from gpx_video_editor.video_export import (
+    VideoExportError,
+    export_video_ranges,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def _configure_video_backend() -> None:
+    if sys.platform.startswith("linux"):
+        os.environ.setdefault("QT_FFMPEG_DECODING_HW_DEVICE_TYPES", ",")
 
 
 class TrackView(QWidget):
@@ -484,9 +499,50 @@ class TrackView(QWidget):
         return nearest[1] if nearest is not None else None
 
 
+class _VideoExportThread(QThread):
+    progress = Signal(int, str)
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        source: Path,
+        destination: Path,
+        ranges: tuple[VideoRange, ...],
+        preserve_source_settings: bool,
+        overwrite: bool,
+        cancel_event: threading.Event,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._source = source
+        self._destination = destination
+        self._ranges = ranges
+        self._preserve_source_settings = preserve_source_settings
+        self._overwrite = overwrite
+        self._cancel_event = cancel_event
+
+    def run(self) -> None:
+        try:
+            result = export_video_ranges(
+                self._source,
+                self._destination,
+                self._ranges,
+                preserve_source_settings=self._preserve_source_settings,
+                overwrite=self._overwrite,
+                progress_callback=self.progress.emit,
+                cancel_event=self._cancel_event,
+            )
+        except (OSError, VideoExportError, ValueError) as error:
+            self.failed.emit(str(error))
+        else:
+            self.succeeded.emit(result)
+
+
 class EditorWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        _configure_video_backend()
         self.setWindowTitle("GPX Tagged Video")
         self.resize(1120, 760)
 
@@ -500,6 +556,9 @@ class EditorWindow(QMainWindow):
         self._unsaved_changes = False
         self._project_path: Path | None = None
         self._mapping_is_global_preview = True
+        self._export_thread: _VideoExportThread | None = None
+        self._export_dialog: QProgressDialog | None = None
+        self._export_cancel_event: threading.Event | None = None
 
         self.player = QMediaPlayer(self)
         self.audio_output = QAudioOutput(self)
@@ -554,6 +613,15 @@ class EditorWindow(QMainWindow):
         )
         self.summary_button = QPushButton("Récapitulatif")
         self.export_button = QPushButton("Exporter la vidéo MP4")
+        self.preserve_source_settings = QCheckBox(
+            "Conserver les paramètres vidéo d'origine (copie sans réencodage, précision vérifiée)"
+        )
+        self.preserve_source_settings.setChecked(False)
+        self.preserve_source_settings.setToolTip(
+            "Activé : conserve les codecs et paramètres des flux. L'export est refusé "
+            "si les images-clés entraînent un écart de durée supérieur à 0,50 s. "
+            "Désactivé par défaut : réencode en H.264/AAC pour couper à l'image près."
+        )
         self.range_summary = QLabel("Aucune plage associée.")
         self.range_summary.setWordWrap(True)
         self.association_validation_label = QLabel("Chargez les deux médias.")
@@ -679,6 +747,7 @@ class EditorWindow(QMainWindow):
         action_row.addWidget(self.export_button)
         action_row.addWidget(self.range_summary, 1)
         root.addLayout(action_row)
+        root.addWidget(self.preserve_source_settings)
         root.addWidget(self.association_validation_label)
         root.addWidget(self.status_label)
         root.addWidget(self.warnings)
@@ -721,6 +790,7 @@ class EditorWindow(QMainWindow):
         self.player.positionChanged.connect(self._position_changed)
         self.player.durationChanged.connect(self._player_duration_changed)
         self.player.playbackStateChanged.connect(self._playback_state_changed)
+        self.player.mediaStatusChanged.connect(self._media_status_changed)
         self.player.errorOccurred.connect(self._media_error)
         self.track_view.pointSelected.connect(self._select_gpx_time)
         self.track_view.mapError.connect(
@@ -882,9 +952,18 @@ class EditorWindow(QMainWindow):
         if self.range_pair is None or self.video_metadata is None:
             raise RangeError("Associez une plage vidéo et une plage GPX avant le récapitulatif.")
         mapping = self.mapping_for_current_range()
+        ranges = self.range_editor.ranges if self.range_editor is not None else ()
+        selected_duration = sum(pair.video.duration for pair in ranges)
+        encoding = (
+            "Copie sans réencodage ; refusée si l'écart de durée dépasse ±0,50 s."
+            if self.preserve_source_settings.isChecked()
+            else "Réencodage H.264/AAC ; précision à l'image, tolérance de durée ±0,50 s."
+        )
         return (
             f"Vidéo source : {self.video_metadata.path}\n"
             f"Trace source : {self.gpx_document.path if self.gpx_document else '—'}\n"
+            f"Plages vidéo exportées (ordre de la liste) : {len(ranges)} "
+            f"({selected_duration:.3f} s au total)\n"
             f"Plage vidéo : {self.range_pair.video.start:.3f}–"
             f"{self.range_pair.video.end:.3f} s "
             f"({mapping.video_duration:.3f} s)\n"
@@ -892,22 +971,19 @@ class EditorWindow(QMainWindow):
             f"{_format_datetime(self.range_pair.gpx.end)} "
             f"({mapping.gpx_duration:.3f} s)\n"
             f"Écart GPX − vidéo : {mapping.duration_difference:+.3f} s\n"
-            "La première sortie est un MP4 réencodé en H.264 ; "
-            f"la tolérance de durée est ±0,50 s."
+            f"Mode d'export : {encoding}"
         )
 
     def export_to(self, destination: str | Path, *, overwrite: bool = False) -> VideoMetadata:
-        if self.range_pair is None or self.video_metadata is None:
-            raise RangeError("Associez une plage avant l'export.")
-        result = export_video_range(
+        if self.range_editor is None or not self.range_editor.ranges or self.video_metadata is None:
+            raise RangeError("Enregistrez au moins une plage vidéo avant l'export.")
+        return export_video_ranges(
             self.video_metadata.path,
             destination,
-            start_seconds=self.range_pair.video.start,
-            end_seconds=self.range_pair.video.end,
+            tuple(pair.video for pair in self.range_editor.ranges),
+            preserve_source_settings=self.preserve_source_settings.isChecked(),
             overwrite=overwrite,
         )
-        self.status_label.setText(f"Export MP4 vérifié : {result.path}")
-        return result
 
     def _refresh_range_controls(self) -> None:
         can_select_video = (
@@ -1215,8 +1291,21 @@ class EditorWindow(QMainWindow):
             "Pause" if state == QMediaPlayer.PlaybackState.PlayingState else "Lire"
         )
 
-    def _media_error(self, error, error_string: str) -> None:
-        del error
+    def _media_status_changed(self, status: QMediaPlayer.MediaStatus) -> None:
+        logger.info(
+            "Qt Multimedia status %s for %s",
+            status,
+            self.player.source().toString(),
+        )
+
+    def _media_error(self, error: QMediaPlayer.Error, error_string: str) -> None:
+        logger.error(
+            "Qt Multimedia error %s (status %s, source %s): %s",
+            error,
+            self.player.mediaStatus(),
+            self.player.source().toString(),
+            error_string or self.player.errorString(),
+        )
         if error_string:
             self.status_label.setText(f"Erreur de lecture : {error_string}")
 
@@ -1264,11 +1353,16 @@ class EditorWindow(QMainWindow):
         QMessageBox.information(self, "Récapitulatif de la plage", text)
 
     def _choose_export_destination(self) -> None:
-        if self.range_pair is None:
+        if (
+            self.range_editor is None
+            or not self.range_editor.ranges
+            or self.video_metadata is None
+            or self._export_thread is not None
+        ):
             return
         path, _ = QFileDialog.getSaveFileName(
             self,
-            "Exporter la plage vidéo",
+            "Exporter les plages vidéo",
             "video_exportee.mp4",
             "Vidéo MP4 (*.mp4)",
         )
@@ -1289,17 +1383,95 @@ class EditorWindow(QMainWindow):
             if answer != QMessageBox.StandardButton.Yes:
                 return
             overwrite = True
-        try:
-            result = self.export_to(destination, overwrite=overwrite)
-        except (FileNotFoundError, FileExistsError, RangeError, VideoExportError) as error:
-            self._show_error("Export impossible", error)
+        self._start_video_export(destination, overwrite=overwrite)
+
+    def _start_video_export(self, destination: Path, *, overwrite: bool) -> None:
+        if self.range_editor is None or self.video_metadata is None:
             return
-        QMessageBox.information(
+        self._export_cancel_event = threading.Event()
+        self._export_dialog = QProgressDialog(
+            "Préparation de l'export…",
+            "Annuler l'export",
+            0,
+            100,
             self,
-            "Export terminé",
-            f"Vidéo exportée et vérifiée :\n{result.path}\n"
-            f"Durée mesurée : {_format_seconds(result.duration_seconds)}",
         )
+        self._export_dialog.setWindowTitle("Export vidéo")
+        self._export_dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        self._export_dialog.setMinimumDuration(0)
+        self._export_dialog.setAutoClose(False)
+        self._export_dialog.canceled.connect(self._cancel_video_export)
+
+        self._export_thread = _VideoExportThread(
+            self.video_metadata.path,
+            destination,
+            tuple(pair.video for pair in self.range_editor.ranges),
+            self.preserve_source_settings.isChecked(),
+            overwrite,
+            self._export_cancel_event,
+            self,
+        )
+        self._export_thread.progress.connect(self._video_export_progress)
+        self._export_thread.succeeded.connect(self._video_export_succeeded)
+        self._export_thread.failed.connect(self._video_export_failed)
+        self._export_thread.finished.connect(self._video_export_thread_finished)
+        self.export_button.setEnabled(False)
+        self.status_label.setText("Export vidéo en cours…")
+        self._export_dialog.show()
+        self._export_thread.start()
+
+    def _video_export_progress(self, value: int, message: str) -> None:
+        if self._export_dialog is not None:
+            self._export_dialog.setValue(value)
+            self._export_dialog.setLabelText(message)
+        self.status_label.setText(message)
+
+    def _cancel_video_export(self) -> None:
+        if self._export_cancel_event is not None:
+            self._export_cancel_event.set()
+        if self._export_dialog is not None:
+            self._export_dialog.setLabelText("Annulation de l'export…")
+        self.status_label.setText("Annulation de l'export vidéo…")
+
+    def _video_export_succeeded(self, metadata: VideoMetadata) -> None:
+        if self._export_dialog is not None:
+            self._export_dialog.setValue(100)
+            self._export_dialog.close()
+        total_selected = (
+            sum(pair.video.duration for pair in self.range_editor.ranges)
+            if self.range_editor is not None
+            else 0.0
+        )
+        self.status_label.setText(f"Export MP4 vérifié : {metadata.path}")
+        details = (
+            f"Vidéo exportée et vérifiée :\n{metadata.path}\n"
+            f"Durée mesurée : {_format_seconds(metadata.duration_seconds)}\n"
+            f"Durée des plages sélectionnées : {_format_seconds(total_selected)}"
+        )
+        if self.preserve_source_settings.isChecked():
+            details += "\nLes coupes sont limitées aux images-clés."
+        QMessageBox.information(self, "Export terminé", details)
+
+    def _video_export_failed(self, message: str) -> None:
+        if self._export_dialog is not None:
+            self._export_dialog.close()
+        if self._export_cancel_event is not None and self._export_cancel_event.is_set():
+            self.status_label.setText(f"Export annulé : {message}")
+            return
+        self.status_label.setText(f"Échec de l'export : {message}")
+        QMessageBox.critical(self, "Export impossible", message)
+
+    def _video_export_thread_finished(self) -> None:
+        thread = self._export_thread
+        self._export_thread = None
+        self._export_cancel_event = None
+        if thread is not None:
+            thread.deleteLater()
+        if self._export_dialog is not None:
+            self._export_dialog.close()
+            self._export_dialog.deleteLater()
+            self._export_dialog = None
+        self._refresh_edit_preview()
 
     def save_project(self, path: str | Path) -> Path:
         if self.video_metadata is None or self.gpx_document is None:
@@ -1513,6 +1685,14 @@ class EditorWindow(QMainWindow):
             self.status_label.setText("Modification rétablie.")
 
     def closeEvent(self, event) -> None:
+        if self._export_thread is not None:
+            QMessageBox.information(
+                self,
+                "Export en cours",
+                "Attendez la fin de l'export ou annulez-le avant de fermer l'application.",
+            )
+            event.ignore()
+            return
         if (
             self.isVisible()
             and self._unsaved_changes

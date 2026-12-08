@@ -286,11 +286,21 @@ Travaux :
 
 - demander les destinations avant traitement ;
 - avertir avant remplacement ;
-- construire une liste de segments FFmpeg ;
-- choisir explicitement l'option de précision/réencodage ;
+- construire une liste de segments FFmpeg dans l'ordre des plages conservées ;
+- proposer par défaut le réencodage H.264/AAC pour une coupe à l'image près ;
+- proposer la copie des flux en option pour conserver les paramètres d'origine ;
 - recaler les PTS à partir de 0 ;
 - concaténer puis relire les sorties ;
-- afficher progression, erreurs et chemin final.
+- afficher la progression, permettre l'annulation, et signaler erreurs et chemin final.
+
+Comportement du choix de précision :
+
+- **Réencodage H.264/AAC (par défaut)** : coupe à l'image près ; la durée doit être dans une
+  tolérance de ±0,50 s.
+- **Copie sans réencodage (optionnelle)** : conserve les flux vidéo/audio et leurs
+  codecs ; les coupes dépendent des images-clés. Chaque segment est mesuré et la
+  copie est refusée si son écart dépasse ±0,50 s, afin de ne pas inclure un passage
+  non sélectionné. L'interface indique alors de choisir le réencodage.
 
 Tests ciblés :
 
@@ -468,9 +478,13 @@ commandes sans préfixer `.venv/bin/`, activer d'abord l'environnement avec
 - système d'exploitation principal de construction ;
 - comportement UI pour les durées vidéo/GPX divergentes ;
 - tolérance exacte de durée vidéo acceptée ;
-- choix final réencodage par défaut ou option proposée ;
+- choix d'export résolu à l'étape 7 : réencodage H.264/AAC par défaut, copie
+  sans réencodage en option ;
 - compatibilité réelle Incyclist à vérifier avec l'outil disponible ;
 - licence et redistribution éventuelle des échantillons tiers.
+
+Le choix de l'export vidéo est défini à l'étape 7 : réencodage H.264/AAC par défaut
+pour garantir une coupe précise, avec copie sans réencodage disponible en option.
 
 ## 14. Critères d'acceptation du livrable
 

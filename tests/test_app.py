@@ -1,14 +1,29 @@
+import logging
+import os
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtCore import (
+    QEvent,
+    QEventLoop,
+    QPoint,
+    QPointF,
+    QRectF,
+    Qt,
+    QTimer,
+    qInstallMessageHandler,
+    qWarning,
+)
 from PySide6.QtGui import QMouseEvent, QPixmap, QWheelEvent
+from PySide6.QtMultimedia import QMediaPlayer
 
 from gpx_video_editor import __version__
-from gpx_video_editor.app import create_main_window
+from gpx_video_editor.app import configure_logging, create_main_window
+from gpx_video_editor.editor_window import _configure_video_backend
+from gpx_video_editor.media_probe import probe_video
 from gpx_video_editor.project_io import ProjectError
 
 
@@ -76,6 +91,63 @@ def test_minimal_window_can_be_created(qapp):
     assert qapp is not None
     window = create_main_window()
     assert window.windowTitle() == "GPX Tagged Video"
+    assert not window.preserve_source_settings.isChecked()
+    window.close()
+
+
+def test_logging_is_saved_to_file_and_console_only_shows_errors(tmp_path, capsys):
+    root_logger = logging.getLogger()
+    original_handlers = set(root_logger.handlers)
+    original_level = root_logger.level
+    original_qt_handler = qInstallMessageHandler(None)
+    try:
+        log_path = configure_logging(tmp_path)
+        logging.getLogger("gpx_video_editor.test").info("file-only info")
+        qWarning("Qt warning saved to file")
+        logging.getLogger("gpx_video_editor.test").error("console error")
+        for handler in root_logger.handlers:
+            handler.flush()
+
+        console = capsys.readouterr()
+        log_contents = log_path.read_text(encoding="utf-8")
+        assert "console error" in console.err
+        assert "file-only info" not in console.err
+        assert "Qt warning saved to file" not in console.err
+        assert "file-only info" in log_contents
+        assert "Qt warning saved to file" in log_contents
+        assert "console error" in log_contents
+    finally:
+        qInstallMessageHandler(original_qt_handler)
+        for handler in set(root_logger.handlers) - original_handlers:
+            root_logger.removeHandler(handler)
+            handler.close()
+        root_logger.setLevel(original_level)
+
+
+def test_linux_video_backend_disables_hardware_decoding_unless_configured(monkeypatch):
+    monkeypatch.setattr("gpx_video_editor.editor_window.sys.platform", "linux")
+    monkeypatch.delenv("QT_FFMPEG_DECODING_HW_DEVICE_TYPES", raising=False)
+
+    _configure_video_backend()
+
+    assert os.environ["QT_FFMPEG_DECODING_HW_DEVICE_TYPES"] == ","
+
+    monkeypatch.setenv("QT_FFMPEG_DECODING_HW_DEVICE_TYPES", "vaapi")
+    _configure_video_backend()
+
+    assert os.environ["QT_FFMPEG_DECODING_HW_DEVICE_TYPES"] == "vaapi"
+
+
+def test_media_errors_are_logged_with_context(qapp, caplog):
+    assert qapp is not None
+    window = create_main_window()
+
+    with caplog.at_level(logging.ERROR, logger="gpx_video_editor.editor_window"):
+        window._media_error(QMediaPlayer.Error.FormatError, "decoding failed")
+
+    assert "Qt Multimedia error" in caplog.text
+    assert "decoding failed" in caplog.text
+    assert "Erreur de lecture : decoding failed" == window.status_label.text()
     window.close()
 
 
@@ -102,6 +174,46 @@ def test_loads_media_associates_range_and_maps_both_directions(qapp, tmp_path):
     assert window.gpx_time_for_video(0.7) == pair.gpx.start + timedelta(seconds=0.5)
     assert window.video_time_for_gpx(pair.gpx.start + timedelta(seconds=0.5)) == pytest.approx(0.7)
     assert "Écart GPX − vidéo" in window.summary_text()
+    window.close()
+
+
+def test_video_export_runs_in_background_and_publishes_verified_output(qapp, tmp_path, monkeypatch):
+    video_path = create_video(tmp_path / "export-en-arrière-plan.mp4")
+    gpx_path = create_gpx(tmp_path / "export-en-arrière-plan.gpx")
+    window = create_main_window()
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    window.video_start.setValue(0.2)
+    window.video_end.setValue(1.2)
+    window.gpx_start.setValue(0.2)
+    window.gpx_end.setValue(1.2)
+    window.associate_range()
+    monkeypatch.setattr(
+        "gpx_video_editor.editor_window.QMessageBox.information",
+        lambda *_args, **_kwargs: None,
+    )
+    destination = tmp_path / "export-asynchrone.mp4"
+
+    window._start_video_export(destination, overwrite=False)
+
+    assert not window.export_button.isEnabled()
+    loop = QEventLoop()
+
+    def finish_when_done():
+        if window._export_thread is None:
+            loop.quit()
+        else:
+            QTimer.singleShot(10, finish_when_done)
+
+    QTimer.singleShot(0, finish_when_done)
+    QTimer.singleShot(10_000, loop.quit)
+    loop.exec()
+    qapp.processEvents()
+
+    assert window._export_thread is None
+    assert destination.is_file()
+    assert probe_video(destination).codec_name == "h264"
+    assert "Export MP4 vérifié" in window.status_label.text()
     window.close()
 
 

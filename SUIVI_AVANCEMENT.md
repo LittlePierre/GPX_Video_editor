@@ -1,15 +1,15 @@
 # Suivi d'avancement
 
-Dernière mise à jour : 2026-12-07
+Dernière mise à jour : 2026-12-08
 
 ## État général
 
-- **Avancement :** Étapes 0 à 6 bis terminées et vérifiées.
-- **Prochaine étape :** Étape 7 - Export vidéo multi-plages.
+- **Avancement :** Étapes 0 à 7 terminées et vérifiées par tests automatisés.
+- **Prochaine étape :** Étape 8 - Export GPX.
 - **Étape 5 :** Navigation synchronisée terminée.
 - **Étape 6 :** Montage complet terminé.
 - **Étape 6 bis :** Ergonomie d'association des plages, lignes de temps et aperçu global terminés.
-- **Étapes 7 à 10 :** non commencées.
+- **Étapes 8 à 10 :** non commencées.
 - **Dépôt Git :** étape 6 commitée et poussée par l'utilisateur.
 
 ## Décisions de l'étape 0
@@ -44,6 +44,7 @@ Dernière mise à jour : 2026-12-07
 - [x] Correctifs d'interface : marqueur visible avant association, déplacement du marqueur, zoom/panoramique et fond OpenStreetMap activable avec attribution.
 - [x] Étape 6 : montage multi-plages, réordonnancement, annulation/rétablissement, sauvegarde et ouverture du projet.
 - [x] Étape 6 bis : repères et poignées indépendants sur les lignes de temps vidéo/GPX, résumé et validation en direct, édition explicite d'une association, et mapping global visible hors plage.
+- [x] Étape 7 : export MP4 multi-plages dans l'ordre choisi, réencodage H.264/AAC précis par défaut ou copie sans réencodage en option, progression, annulation et vérification avant publication.
 
 ## Commandes d'installation et d'utilisation
 
@@ -93,7 +94,7 @@ Résultats :
 
 ## Suite
 
-Étape suivante : export vidéo multi-plages (Étape 7).
+Étape suivante : export GPX (Étape 8).
 
 ## Étape 2 - Parsing GPX
 
@@ -210,3 +211,33 @@ Résultats :
 - Vérification finale : `python -m pytest -q` — 51 tests réussis ;
   `ruff check .`, `ruff format --check .`, `python -m build` et `git diff --check`
   réussis. Aucun commit ni push n'a été effectué.
+
+## Étape 7 - Export vidéo multi-plages
+
+- L'export prend toutes les plages enregistrées dans l'ordre de la liste et assemble
+  les segments dans un dossier temporaire placé avec la destination.
+- Mode par défaut : réencodage H.264/AAC à l'image près, avec validation de durée
+  à ±0,50 s.
+- Option de copie sans réencodage : conserve les flux vidéo/audio et leurs codecs.
+  Chaque segment est mesuré ; l'export est
+  refusé si la coupe aux images-clés dépasse l'écart de ±0,50 s, avec une indication
+  invitant à choisir le réencodage plutôt que d'inclure un long passage non sélectionné.
+- L'interface affiche la progression et permet l'annulation ; le bouton d'export est
+  bloqué pendant le traitement. Une sortie n'est publiée qu'après ffprobe et décodage
+  complet. Les sources et une destination existante restent intactes en cas d'échec
+  ou d'annulation.
+- Tests ciblés : deux plages réordonnées et vérifiées par contenu d'image, maintien
+  du codec source en mode copie, précision du mode réencodé par défaut, intégrité des sources,
+  export dans un worker Qt, annulation pendant FFmpeg, refus de plages chevauchantes
+  et refus des coupes trop imprécises.
+- Vérification ciblée : `.venv/bin/pytest -q tests/test_video_export.py
+  tests/test_app.py` — 31 tests réussis ; Ruff et `git diff --check` réussis.
+- Le réencodage est le mode d'export par défaut après vérification sur l'échantillon
+  GoPro : la copie a été refusée à 5,055 s pour une sélection de 4 s, tandis que le
+  réencodage a produit un H.264 vérifié de 4,004 s.
+- Les journaux applicatifs/Qt et la sortie native FFmpeg sont enregistrés séparément ;
+  un essai de lecture confirme que la sortie console reste vide.
+- Vérification complète finale : `python -m pytest -q` — 57 tests réussis ;
+  `ruff check .`, `ruff format --check .`, `git diff --check` et
+  `python -m build` réussis.
+- Aucun commit ni push n'a été effectué.
