@@ -27,7 +27,7 @@ def configure_logging(log_directory: Path, *, console_stream: TextIO | None = No
     file_handler.setLevel(logging.INFO)
     file_handler.setFormatter(formatter)
     console_handler = logging.StreamHandler(console_stream)
-    console_handler.setLevel(logging.ERROR)
+    console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(formatter)
     root_logger = logging.getLogger()
     for handler in root_logger.handlers.copy():

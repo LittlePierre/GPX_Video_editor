@@ -1,9 +1,7 @@
 # GPX Tagged Video
 
 Application de bureau locale pour synchroniser une vidéo et une trace GPX.
-Les parsers de métadonnées vidéo (Étape 1) et de trace GPX (Étape 2), ainsi que le
-modèle des plages avec validation, correspondance temporelle et historique (Étape 3),
-sont implémentés ; le suivi des étapes est dans
+Les étapes de parsing, montage et export MP4 sont réalisées ; le suivi est dans
 [SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
 
 ## Prérequis
@@ -55,11 +53,12 @@ gpx-video-editor
 python -m pytest
 ```
 
-Les journaux de l'application et de Qt sont enregistrés dans le dossier de
-données locales de l'application, dans `gpx-video-editor.log` (sous Linux :
-`~/.local/share/gpx-video-editor/gpx-video-editor.log`). Les messages FFmpeg
-natif sont séparés dans `gpx-video-editor-native.log`. La console n'affiche que
-les erreurs applicatives ; les avertissements restent dans les fichiers.
+Les journaux applicatifs et Qt sont enregistrés dans
+`gpx-video-editor.log` sous le dossier de données locales de Qt (sous Linux :
+`~/.local/share/gpx-video-editor/gpx-video-editor.log`). Le chemin apparaît aussi
+dans la console au démarrage ; les messages INFO ou supérieurs sont affichés dans
+la console. Les messages natifs FFmpeg sont séparés dans
+`gpx-video-editor-native.log` au même emplacement.
 
 ## Analyse des vidéos
 
@@ -109,8 +108,14 @@ produisent un écart supérieur à ±0,50 s, l'export est refusé avec l'instruc
 choisir le réencodage, afin d'éviter d'inclure un long passage non sélectionné.
 L'export est vérifié avec ffprobe et par un décodage complet avant publication ; la
 progression est affichée et l'opération peut être annulée. Les sources ne sont pas
-modifiées et un fichier de destination existant demande confirmation. L'export GPX
-reste prévu à l'étape 8.
+modifiées et un fichier de destination existant demande confirmation.
+
+« Exporter le GPX » écrit uniquement les coordonnées, l'altitude disponible et les
+nouveaux horodatages recalculés à partir des durées vidéo. Chaque plage et chaque
+segment source restent séparés ; les frontières sont interpolées linéairement
+uniquement dans un segment source. Le fichier ne contient ni métadonnées, ni noms, ni extensions,
+ni fréquence cardiaque, puissance, cadence ou vitesse. Les sources ne sont jamais
+remplacées ; un export existant demande confirmation.
 
 ## Montage multi-plages
 

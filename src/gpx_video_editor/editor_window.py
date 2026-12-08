@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from gpx_video_editor.gpx_export import GpxExportError, GpxExportResult, export_gpx_ranges
 from gpx_video_editor.gpx_io import GpxDocument, GpxParseError, GpxPoint, parse_gpx
 from gpx_video_editor.media_probe import VideoMetadata, VideoProbeError, probe_video
 from gpx_video_editor.project_io import (
@@ -613,6 +614,7 @@ class EditorWindow(QMainWindow):
         )
         self.summary_button = QPushButton("Récapitulatif")
         self.export_button = QPushButton("Exporter la vidéo MP4")
+        self.export_gpx_button = QPushButton("Exporter le GPX")
         self.preserve_source_settings = QCheckBox(
             "Conserver les paramètres vidéo d'origine (copie sans réencodage, précision vérifiée)"
         )
@@ -647,6 +649,7 @@ class EditorWindow(QMainWindow):
         self.redo_button.setEnabled(False)
         self.summary_button.setEnabled(False)
         self.export_button.setEnabled(False)
+        self.export_gpx_button.setEnabled(False)
         self.associate_button.setEnabled(False)
         self.match_duration_button.setEnabled(False)
 
@@ -745,6 +748,7 @@ class EditorWindow(QMainWindow):
         action_row.addWidget(self.associate_button)
         action_row.addWidget(self.summary_button)
         action_row.addWidget(self.export_button)
+        action_row.addWidget(self.export_gpx_button)
         action_row.addWidget(self.range_summary, 1)
         root.addLayout(action_row)
         root.addWidget(self.preserve_source_settings)
@@ -767,6 +771,7 @@ class EditorWindow(QMainWindow):
         self.precision_toggle.toggled.connect(self._toggle_precision_panel)
         self.summary_button.clicked.connect(self._show_summary)
         self.export_button.clicked.connect(self._choose_export_destination)
+        self.export_gpx_button.clicked.connect(self._choose_gpx_export_destination)
         self.new_range_button.clicked.connect(self._new_range)
         self.remove_range_button.clicked.connect(self._remove_selected_range)
         self.move_up_button.clicked.connect(lambda: self._move_selected_range(-1))
@@ -819,6 +824,7 @@ class EditorWindow(QMainWindow):
             f"Fréquence : {_format_frame_rate(metadata)}"
         )
         self.player.setSource(QUrl.fromLocalFile(str(metadata.path)))
+        logger.info("Vidéo chargée : %s", metadata.path)
         self.position_slider.setValue(0)
         self.position_label.setText(f"00:00.000 / {_format_seconds(metadata.duration_seconds)}")
         self._set_warnings("Vidéo", metadata.warnings)
@@ -835,6 +841,7 @@ class EditorWindow(QMainWindow):
             f"Points : {len(document.points)} | Durée : {_format_gpx_duration(document)}"
         )
         self.gpx_time_start, self.gpx_time_end = _usable_time_bounds(document)
+        logger.info("Trace GPX chargée : %s (%d points)", document.path, len(document.points))
         warnings = list(document.warnings)
         if self.gpx_time_start is None:
             warnings.append(
@@ -863,6 +870,7 @@ class EditorWindow(QMainWindow):
         self.range_summary.setText(self._summary_text())
         self.summary_button.setEnabled(True)
         self.export_button.setEnabled(True)
+        self.export_gpx_button.setEnabled(True)
         self.track_view.set_range_pair(self.range_pair)
         self._update_track_marker(self.player.position())
         self._refresh_range_list()
@@ -985,6 +993,21 @@ class EditorWindow(QMainWindow):
             overwrite=overwrite,
         )
 
+    def export_gpx_to(
+        self,
+        destination: str | Path,
+        *,
+        overwrite: bool = False,
+    ) -> GpxExportResult:
+        if self.range_editor is None or not self.range_editor.ranges or self.gpx_document is None:
+            raise RangeError("Enregistrez au moins une plage GPX avant l'export.")
+        return export_gpx_ranges(
+            self.gpx_document,
+            self.range_editor.ranges,
+            destination,
+            overwrite=overwrite,
+        )
+
     def _refresh_range_controls(self) -> None:
         can_select_video = (
             self.video_metadata is not None
@@ -1041,6 +1064,7 @@ class EditorWindow(QMainWindow):
             self.export_button.setEnabled(False)
         self._update_track_marker(self.player.position())
         self._refresh_edit_preview()
+        self._refresh_range_buttons()
 
     def _selected_video_range(self) -> VideoRange:
         return VideoRange(self.video_start.value(), self.video_end.value())
@@ -1073,7 +1097,6 @@ class EditorWindow(QMainWindow):
             )
             self.associate_button.setEnabled(False)
             self.summary_button.setEnabled(False)
-            self.export_button.setEnabled(False)
         else:
             if self.range_pair is None:
                 state = "Nouvelle association — non enregistrée"
@@ -1098,7 +1121,6 @@ class EditorWindow(QMainWindow):
             )
             self.associate_button.setEnabled(True)
             self.summary_button.setEnabled(is_saved_selection)
-            self.export_button.setEnabled(is_saved_selection)
 
         self.associate_button.setText(
             "Mettre à jour l'association"
@@ -1385,9 +1407,67 @@ class EditorWindow(QMainWindow):
             overwrite = True
         self._start_video_export(destination, overwrite=overwrite)
 
+    def _choose_gpx_export_destination(self) -> None:
+        if (
+            self.range_editor is None
+            or not self.range_editor.ranges
+            or self.gpx_document is None
+            or self._export_thread is not None
+        ):
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exporter les plages GPX",
+            "trace_exportee.gpx",
+            "Trace GPX (*.gpx)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".gpx":
+            destination = destination.with_suffix(".gpx")
+        overwrite = False
+        if destination.exists():
+            answer = QMessageBox.question(
+                self,
+                "Remplacer le fichier ?",
+                f"Le fichier existe déjà :\n{destination}\n\nVoulez-vous le remplacer ?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            overwrite = True
+        logger.info("Début de l'export GPX vers %s", destination)
+        try:
+            result = self.export_gpx_to(destination, overwrite=overwrite)
+        except (OSError, GpxExportError, RangeError) as error:
+            logger.exception("Échec de l'export GPX vers %s", destination)
+            self._show_error("Export GPX impossible", error)
+            return
+        logger.info(
+            "Export GPX terminé : %s (%d points, %d segments)",
+            result.path,
+            result.point_count,
+            result.segment_count,
+        )
+        self.status_label.setText(f"Export GPX vérifié : {result.path}")
+        QMessageBox.information(
+            self,
+            "Export GPX terminé",
+            f"Trace exportée et vérifiée :\n{result.path}\n"
+            f"{result.point_count} points, {result.segment_count} segments\n"
+            f"Durée recalculée : {result.duration_seconds:.3f} s\n\n"
+            f"Frontières interpolées : {result.interpolated_boundary_count} "
+            "(interpolation linéaire des coordonnées et de l'altitude uniquement).\n\n"
+            "La sortie ne contient que les coordonnées, l'altitude disponible "
+            "et les nouveaux horodatages. Métadonnées et extensions sont exclues.",
+        )
+
     def _start_video_export(self, destination: Path, *, overwrite: bool) -> None:
         if self.range_editor is None or self.video_metadata is None:
             return
+        logger.info("Début de l'export vidéo vers %s", destination)
         self._export_cancel_event = threading.Event()
         self._export_dialog = QProgressDialog(
             "Préparation de l'export…",
@@ -1416,6 +1496,7 @@ class EditorWindow(QMainWindow):
         self._export_thread.failed.connect(self._video_export_failed)
         self._export_thread.finished.connect(self._video_export_thread_finished)
         self.export_button.setEnabled(False)
+        self.export_gpx_button.setEnabled(False)
         self.status_label.setText("Export vidéo en cours…")
         self._export_dialog.show()
         self._export_thread.start()
@@ -1443,6 +1524,7 @@ class EditorWindow(QMainWindow):
             else 0.0
         )
         self.status_label.setText(f"Export MP4 vérifié : {metadata.path}")
+        logger.info("Export vidéo terminé et vérifié : %s", metadata.path)
         details = (
             f"Vidéo exportée et vérifiée :\n{metadata.path}\n"
             f"Durée mesurée : {_format_seconds(metadata.duration_seconds)}\n"
@@ -1456,8 +1538,10 @@ class EditorWindow(QMainWindow):
         if self._export_dialog is not None:
             self._export_dialog.close()
         if self._export_cancel_event is not None and self._export_cancel_event.is_set():
+            logger.warning("Export vidéo annulé : %s", message)
             self.status_label.setText(f"Export annulé : {message}")
             return
+        logger.error("Échec de l'export vidéo : %s", message)
         self.status_label.setText(f"Échec de l'export : {message}")
         QMessageBox.critical(self, "Export impossible", message)
 
@@ -1471,6 +1555,7 @@ class EditorWindow(QMainWindow):
             self._export_dialog.close()
             self._export_dialog.deleteLater()
             self._export_dialog = None
+        self._refresh_range_buttons()
         self._refresh_edit_preview()
 
     def save_project(self, path: str | Path) -> Path:
@@ -1592,18 +1677,47 @@ class EditorWindow(QMainWindow):
         self.move_down_button.setEnabled(row >= 0 and row + 1 < count)
         self.undo_button.setEnabled(self.range_editor is not None and self.range_editor.can_undo)
         self.redo_button.setEnabled(self.range_editor is not None and self.range_editor.can_redo)
+        has_ranges = self.range_editor is not None and bool(self.range_editor.ranges)
+        export_available = has_ranges and self._export_thread is None
+        self.export_button.setEnabled(export_available)
+        self.export_gpx_button.setEnabled(export_available and self.gpx_document is not None)
 
     def _new_range(self) -> None:
+        previous_range = (
+            self.range_editor.ranges[-1]
+            if self.range_editor is not None and self.range_editor.ranges
+            else None
+        )
         self.range_pair = None
         self.range_list.clearSelection()
         self.range_list.setCurrentRow(-1)
         self.track_view.set_range_pair(None)
         self.summary_button.setEnabled(False)
-        self.export_button.setEnabled(False)
-        self.status_label.setText("Nouvelle plage : définissez les bornes, puis associez.")
-        self._refresh_range_buttons()
+        if previous_range is not None:
+            video_duration = (
+                self.video_metadata.duration_seconds if self.video_metadata is not None else None
+            )
+            if video_duration is None:
+                video_duration = previous_range.video.end
+            video_start = previous_range.video.end
+            video_end = min(video_start + previous_range.video.duration, video_duration)
+            self.video_start.setValue(video_start)
+            self.video_end.setValue(video_end)
+            if self.gpx_time_start is not None and self.gpx_time_end is not None:
+                gpx_duration = (self.gpx_time_end - self.gpx_time_start).total_seconds()
+                gpx_start = (previous_range.gpx.end - self.gpx_time_start).total_seconds()
+                gpx_end = min(gpx_start + previous_range.gpx.duration, gpx_duration)
+                self.gpx_start.setValue(gpx_start)
+                self.gpx_end.setValue(gpx_end)
+            self.status_label.setText(
+                "Nouvelle plage : début calé sur la fin de la précédente ; "
+                "durée précédente reprise dans les limites disponibles."
+            )
+        else:
+            self.status_label.setText("Nouvelle plage : définissez les bornes, puis associez.")
         self._update_track_marker(self.player.position())
         self._refresh_edit_preview()
+        self._refresh_range_buttons()
 
     def _selected_range_id(self) -> str | None:
         item = self.range_list.currentItem()

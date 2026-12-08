@@ -38,7 +38,7 @@ Ne pas ajouter de dépendances lourdes sans nécessité. Vérifier les licences,
 - Sélectionner une vidéo MP4 et une trace GPX, avec possibilité de les remplacer.
 - Afficher les erreurs de lecture, les fichiers invalides et les incompatibilités de façon explicite ; ne jamais afficher un projet vide comme s'il avait été chargé correctement.
 - Lire les métadonnées vidéo nécessaires à la navigation et à l'export : durée, dimensions, fréquence d'images et, si disponibles, nombre d'images.
-- Lire les segments et points GPX, leurs coordonnées, horodatages, altitudes et extensions reconnues. Garder les extensions inconnues lors de l'export autant que possible.
+- Lire les segments et points GPX, leurs coordonnées, horodatages, altitudes et extensions reconnues. Conserver les extensions inconnues pendant l'édition ; les exclure de l'export pour ne pas divulguer de données personnelles.
 - Afficher les informations de durée et signaler les incohérences (points sans heure, horodatages non croissants, segments multiples, trace vide, absence de coordonnées valides). Ne pas corriger ou ignorer silencieusement les données douteuses.
 
 ### Visualisation et navigation synchronisée
@@ -61,7 +61,7 @@ Ne pas ajouter de dépendances lourdes sans nécessité. Vérifier les licences,
 ### Export
 
 - Exporter une vidéo MP4 et une trace GPX correspondant uniquement aux plages conservées, dans le même ordre.
-- Préserver autant que possible l'ordre, les coordonnées, altitudes et extensions de chaque point sélectionné. Ne pas inventer de positions. Si un point de frontière est interpolé, appliquer une interpolation documentée et limitée aux données numériques pertinentes.
+- Le GPX exporté ne contient que les coordonnées, l'altitude disponible et les nouveaux horodatages. Exclure les extensions, métadonnées, noms, commentaires, liens et données personnelles telles que fréquence cardiaque, puissance, cadence et vitesse. Ne pas inventer de positions ; interpoler linéairement les frontières uniquement dans le segment source, pour les coordonnées et l'altitude.
 - Produire une série d'horodatages cohérente avec la durée de la vidéo exportée, avec des temps strictement croissants. Normaliser les temps de sortie à partir du début de l'activité (UTC) pour retirer les pauses entre plages, sans changer l'ordre spatial des points. Expliquer dans l'interface et la documentation que les horodatages de sortie sont ainsi recalculés.
 - Respecter les limites des segments GPX et ne pas créer de liaison géographique artificielle entre des points discontinus. Signaler les discontinuités entre plages conservées.
 - Exporter, en option, le XML de contrôle Incyclist à partir du modèle fourni. Renseigner les noms de fichiers, la fréquence d'images et les numéros de première et dernière images réellement exportés. Générer un identifiant unique si le format retenu le requiert. Ne pas promettre la compatibilité tant que l'import n'a pas été vérifié avec un outil cible ou une validation documentée.
@@ -103,7 +103,7 @@ Ne pas ajouter de dépendances lourdes sans nécessité. Vérifier les licences,
 3. Définir des tests pour le parsing GPX, la correspondance temporelle, les coupes, la conservation des champs/segments et la validation des exports.
 4. Implémenter le plus petit parcours vertical fonctionnel, puis les autres fonctionnalités dans des changements cohérents. Conserver les échantillons comme données de test en lecture seule.
 5. Lancer les tests ciblés après chaque étape, puis les tests complets, le lint et le build disponibles. Ajouter des tests de non-régression aux bugs découverts.
-6. Faire un essai manuel documenté avec les fichiers d'exemple : charger, poser au moins deux plages, les associer, exporter et rouvrir les sorties. Vérifier les durées, la monotonie des horodatages, les frontières, les extensions GPX et la lecture MP4 avec ffprobe ou un outil équivalent.
+6. Faire un essai manuel documenté avec les fichiers d'exemple : charger, poser au moins deux plages, les associer, exporter et rouvrir les sorties. Vérifier les durées, la monotonie des horodatages, les frontières, l'absence de données personnelles dans le GPX et la lecture MP4 avec ffprobe ou un outil équivalent.
 7. Terminer par un compte rendu concis : fonctionnalités livrées, commandes exécutées et résultats, compatibilité vérifiée, limites restantes et instructions d'utilisation.
 
 ## 9. Critères d'acceptation
@@ -112,7 +112,7 @@ Ne pas ajouter de dépendances lourdes sans nécessité. Vérifier les licences,
 - La navigation depuis la vidéo et depuis la carte actualise le même couple de positions conformément à la correspondance configurée.
 - Au moins deux plages associées peuvent être conservées dans l'ordre choisi ; les plages rejetées ne figurent pas dans les exports.
 - L'export vidéo est décodable et sa durée correspond aux plages vidéo retenues dans la tolérance annoncée par l'application.
-- Le GPX exporté contient les points retenus dans le bon ordre, garde les champs d'origine disponibles, ne contient aucun lien artificiel entre des segments discontinus et présente des horodatages croissants couvrant la durée vidéo exportée selon la règle documentée.
+- Le GPX exporté contient uniquement les positions, altitudes disponibles et horodatages recalculés des plages retenues, dans le bon ordre ; aucune extension ni donnée personnelle n'est présente. Il ne contient aucun lien artificiel entre des segments discontinus et ses horodatages croissants couvrent la durée vidéo selon la règle documentée.
 - Un XML Incyclist généré, si cette fonction est incluse, référence les bons fichiers et valeurs mesurées ; sa compatibilité est testée ou explicitement indiquée comme non vérifiée.
 - Les erreurs de fichier, les plages invalides, les destinations non accessibles et les échecs d'export sont présentés sans altérer les sources.
 - Les tests automatiques passent et les commandes de lancement et de test sont documentées.

@@ -23,6 +23,7 @@ from PySide6.QtMultimedia import QMediaPlayer
 from gpx_video_editor import __version__
 from gpx_video_editor.app import configure_logging, create_main_window
 from gpx_video_editor.editor_window import _configure_video_backend
+from gpx_video_editor.gpx_io import parse_gpx
 from gpx_video_editor.media_probe import probe_video
 from gpx_video_editor.project_io import ProjectError
 
@@ -102,7 +103,7 @@ def test_logging_is_saved_to_file_and_console_only_shows_errors(tmp_path, capsys
     original_qt_handler = qInstallMessageHandler(None)
     try:
         log_path = configure_logging(tmp_path)
-        logging.getLogger("gpx_video_editor.test").info("file-only info")
+        logging.getLogger("gpx_video_editor.test").info("info visible in console")
         qWarning("Qt warning saved to file")
         logging.getLogger("gpx_video_editor.test").error("console error")
         for handler in root_logger.handlers:
@@ -111,9 +112,9 @@ def test_logging_is_saved_to_file_and_console_only_shows_errors(tmp_path, capsys
         console = capsys.readouterr()
         log_contents = log_path.read_text(encoding="utf-8")
         assert "console error" in console.err
-        assert "file-only info" not in console.err
-        assert "Qt warning saved to file" not in console.err
-        assert "file-only info" in log_contents
+        assert "info visible in console" in console.err
+        assert "Qt warning saved to file" in console.err
+        assert "info visible in console" in log_contents
         assert "Qt warning saved to file" in log_contents
         assert "console error" in log_contents
     finally:
@@ -528,6 +529,55 @@ def test_project_round_trip_keeps_two_ranges_in_chosen_order(qapp, tmp_path):
     assert not reopened._unsaved_changes
     window.close()
     reopened.close()
+
+
+def test_new_range_starts_at_previous_end_and_reuses_available_duration(qapp, tmp_path):
+    assert qapp is not None
+    video_path = create_video(tmp_path / "plages.mp4")
+    gpx_path = create_gpx(tmp_path / "plages.gpx")
+    window = create_main_window()
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    window.video_start.setValue(0.2)
+    window.video_end.setValue(0.8)
+    window.gpx_start.setValue(0.1)
+    window.gpx_end.setValue(0.7)
+    window.associate_range()
+
+    window._new_range()
+
+    assert window.video_start.value() == pytest.approx(0.8)
+    assert window.video_end.value() == pytest.approx(1.4)
+    assert window.gpx_start.value() == pytest.approx(0.7)
+    assert window.gpx_end.value() == pytest.approx(1.3)
+    assert window.export_button.isEnabled()
+    assert window.export_gpx_button.isEnabled()
+    window.close()
+
+
+def test_window_exports_selected_gpx_ranges(qapp, tmp_path):
+    assert qapp is not None
+    video_path = create_video(tmp_path / "export-gpx.mp4")
+    gpx_path = create_gpx(tmp_path / "export-gpx.gpx")
+    window = create_main_window()
+    window.load_video(video_path)
+    window.load_gpx(gpx_path)
+    window.video_start.setValue(0.2)
+    window.video_end.setValue(1.2)
+    window.gpx_start.setValue(0.5)
+    window.gpx_end.setValue(1.5)
+    window.associate_range()
+    destination = tmp_path / "export-gpx-result.gpx"
+
+    result = window.export_gpx_to(destination)
+
+    exported = parse_gpx(destination)
+    assert result.path == destination.resolve()
+    assert result.point_count == len(exported.points)
+    assert result.duration_seconds == pytest.approx(1.0)
+    assert exported.metadata is None
+    assert all(not point.extension_xml for point in exported.points)
+    window.close()
 
 
 def test_project_reports_moved_source(qapp, tmp_path):

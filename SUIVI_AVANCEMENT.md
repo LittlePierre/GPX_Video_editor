@@ -4,12 +4,12 @@ Dernière mise à jour : 2026-12-08
 
 ## État général
 
-- **Avancement :** Étapes 0 à 7 terminées et vérifiées par tests automatisés.
-- **Prochaine étape :** Étape 8 - Export GPX.
+- **Avancement :** Étapes 0 à 8 terminées et vérifiées par tests automatisés.
+- **Prochaine étape :** Étape 9 - XML Incyclist.
 - **Étape 5 :** Navigation synchronisée terminée.
 - **Étape 6 :** Montage complet terminé.
 - **Étape 6 bis :** Ergonomie d'association des plages, lignes de temps et aperçu global terminés.
-- **Étapes 8 à 10 :** non commencées.
+- **Étapes 9 à 10 :** non commencées.
 - **Dépôt Git :** étape 6 commitée et poussée par l'utilisateur.
 
 ## Décisions de l'étape 0
@@ -94,7 +94,7 @@ Résultats :
 
 ## Suite
 
-Étape suivante : export GPX (Étape 8).
+Étape suivante : génération XML Incyclist (Étape 9).
 
 ## Étape 2 - Parsing GPX
 
@@ -236,8 +236,37 @@ Résultats :
   GoPro : la copie a été refusée à 5,055 s pour une sélection de 4 s, tandis que le
   réencodage a produit un H.264 vérifié de 4,004 s.
 - Les journaux applicatifs/Qt et la sortie native FFmpeg sont enregistrés séparément ;
-  un essai de lecture confirme que la sortie console reste vide.
+  le chemin de journal est affiché au démarrage et les messages INFO et supérieurs
+  sont maintenant visibles dans la console.
 - Vérification complète finale : `python -m pytest -q` — 57 tests réussis ;
   `ruff check .`, `ruff format --check .`, `git diff --check` et
   `python -m build` réussis.
 - Aucun commit ni push n'a été effectué.
+
+## Étape 8 - Export GPX privé
+
+- Le bouton « Exporter le GPX » exporte les plages enregistrées dans l'ordre choisi.
+- Le fichier de sortie ne contient que les coordonnées, l'altitude lorsqu'elle est
+  disponible et les nouveaux horodatages normalisés à partir de
+  `1970-01-01T00:00:00Z`.
+- Les extensions, métadonnées, noms, commentaires, liens et champs personnels
+  (fréquence cardiaque, puissance, cadence, vitesse, etc.) ne sont jamais copiés.
+- Les frontières sont interpolées linéairement uniquement dans un segment source ; aucune
+  position n'est inventée pour combler une lacune entre segments. Les plages et
+  segments source restent distincts et les horodatages de sortie sont vérifiés
+  comme strictement croissants.
+- La sortie temporaire est analysée et contrôlée avant publication atomique. La
+  source GPX et une destination existante restent intactes en cas d'erreur.
+- « Nouvelle plage » ancre maintenant le début vidéo et GPX à la fin de la dernière
+  plage, puis reprend sa durée dans les limites restantes.
+- Les journaux d'application/Qt affichent les niveaux INFO et supérieurs dans la
+  console ; le chemin du fichier est affiché au démarrage.
+- Tests ciblés : export de deux plages avec interpolation de frontières, absence
+  de données personnelles/extensions, temps strictement croissants, limites de
+  publication et comportement de « Nouvelle plage ».
+- Vérification complète : `python -m pytest -q` — 65 tests réussis ;
+  `ruff check .`, `ruff format --check .`, `git diff --check` et
+  `python -m build` réussis.
+- Essai sur les deux GPX fournis : 1783 et 4133 points exportés ; l'analyse XML
+  confirme l'absence de métadonnées et d'extensions et ne retrouve que les champs
+  de position, altitude et nouveau temps.

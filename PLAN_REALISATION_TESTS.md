@@ -124,7 +124,7 @@ Règles :
 6. Pour l'export GPX, les temps sont normalisés à partir de 1970-01-01T00:00:00Z. Chaque plage exportée commence à l'offset cumulé correspondant à ses précédentes plages conservées :
    `output_time = base + elapsed_exported_video_time`.
 7. Les pauses entre plages sont supprimées du résultat GPX.
-8. Les points exacts sont conservés ; les frontières peuvent être interpolées uniquement pour les coordonnées, altitude et champs numériques pertinents. Toute interpolation doit être indiquée dans les avertissements.
+8. Les points exacts sont conservés ; les frontières peuvent être interpolées linéairement, dans le même segment, uniquement pour les coordonnées et l'altitude. Toute interpolation doit être indiquée dans les avertissements. Le GPX exporté exclut les extensions et ne conserve aucune métadonnée, nom, commentaire, lien ou donnée personnelle.
 9. Chaque plage source conservée devient un nouveau segment GPX dans l'ordre de sortie. Aucun point n'est ajouté entre deux segments discontinus.
 
 ## 7. Découpe en étapes
@@ -321,7 +321,8 @@ Critère de passage : le fichier de sortie est lisible, sa durée correspond aux
 Travaux :
 
 - parcourir les points sélectionnés dans l'ordre des plages ;
-- préserver coordonnées, altitude, extensions originales ;
+- n'exporter que les coordonnées, l'altitude disponible et les nouveaux horodatages ;
+- exclure toutes les extensions, métadonnées, noms, commentaires, liens et données personnelles (fréquence cardiaque, puissance, cadence, vitesse, etc.) ;
 - gérer les frontières avec interpolation documentée ;
 - recalculer les horodatages avec offsets cumulés ;
 - produire des segments séparés à chaque discontinuité ;
@@ -335,12 +336,13 @@ Tests ciblés :
 - durée finale correspondant à la durée vidéo dans la tolérance ;
 - deux plages produit deux segments ;
 - pas de point hors sélection ;
-- extensions connues et inconnues ;
+- absence d'extensions et de champs personnels, y compris si la source en contient ;
 - frontière entre points ;
 - plusieurs pistes/segments sources ;
-- métadonnées adaptées sans écraser les valeurs originales.
+- sortie atomique et source intacte ;
+- métadonnées source absentes de la sortie.
 
-Critère de passage : les sorties sont géographiquement cohérentes, triées et compatibles avec un parseur GPX standard.
+Critère de passage : les sorties ne contiennent que position, altitude disponible et nouveau temps ; elles restent géographiquement cohérentes, triées et compatibles avec un parseur GPX standard.
 
 ### Étape 9 - XML Incyclist
 
@@ -385,12 +387,12 @@ Critère de passage : l'application reste réactive, les actions à entreprendre
 | Domaine | Tests automatisés | Validation manuelle |
 |---|---|---|
 | Vidéo | ffprobe, formats invalides, chemins particuliers | lecture/pause/barre temporelle |
-| GPX | deux formats, namespaces, extensions, temps | trace visible avec marqueur |
+| GPX | deux formats, namespaces, extensions en entrée, temps | trace visible avec marqueur |
 | Synchronisation | mapping aller/retour | comparaison vidéo/carte |
 | Plages | validation, chevauchement, historique | ajout, modification, suppression |
 | Projet | sauvegarde, ouverture, sources déplacées | fermeture avec modification |
 | Export vidéo | décodage, durée, échec | lecture de chaque plage |
-| Export GPX | ordre, temps, segments, extensions | import dans un outil GPX |
+| Export GPX | ordre, temps, segments, champs autorisés, confidentialité | import dans un outil GPX |
 | XML | champs, échappement, unicité | lecture/inspection |
 | Qualité | pytest, lint, build | grande taille, chemin accentué |
 
@@ -404,6 +406,7 @@ Créer de petits fichiers temporaires pour couvrir les cas difficiles sans redis
 - GPX avec plusieurs segments ;
 - GPX avec namespace inconnu ;
 - GPX avec interpolation de frontière ;
+- GPX source contenant des extensions et métadonnées qui ne doivent pas apparaître dans l'export ;
 - vidéo courte synthétique générée avec FFmpeg ;
 - projet avec deux plages ;
 - projet avec source déplacée ;
@@ -426,7 +429,8 @@ Conserver les fichiers réels présents dans `example` et `track` en lecture seu
     - horodatages strictement croissants ;
     - segments discontinus séparés ;
     - première sortie normalisée ;
-    - extensions disponibles conservées.
+    - seuls position, altitude disponible et nouveau temps présents ;
+    - aucune extension, métadonnée ou donnée personnelle présente.
 11. Générer le XML et vérifier les noms, framerate et frames.
 12. Sauvegarder le projet, fermer l'application et rouvrir le projet.
 13. Reproduire avec `track/Afternoon_Ride.gpx`.
@@ -446,7 +450,8 @@ Puis charger le GPX exporté dans les tests XML/GPX et vérifier :
 - horodatages strictement croissants ;
 - durée couverte ;
 - nombre et limites des segments ;
-- conservation des extensions attendues ;
+- présence exclusive des coordonnées, altitudes disponibles et nouveaux temps ;
+- absence d'extensions et de données personnelles ;
 - absence de liaisons géographiques entre segments discontinus.
 
 ## 12. Commandes prévues
@@ -495,7 +500,7 @@ pour garantir une coupe précise, avec copie sans réencodage disponible en opti
 - L'annulation/rétablissement couvre les opérations de montage.
 - Le projet peut être sauvegardé et rouvert.
 - L'export MP4 est décodable et sa durée correspond aux plages retenues.
-- Le GPX contient les points retenus dans l'ordre, avec segments préservés, extensions disponibles et horodatages croissants.
+- Le GPX contient uniquement les positions, altitudes disponibles et horodatages recalculés, sans extensions ni données personnelles.
 - Le XML optionnel contient des noms, frames et framerate mesurés.
 - Les fichiers source ne sont jamais remplacés.
 - Les tests automatiques passent et les commandes sont documentées.
