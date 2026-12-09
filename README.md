@@ -13,14 +13,15 @@ Install these prerequisites before the first launch:
   `ffmpeg` package.
 - A graphical desktop session. The application uses Qt Multimedia for video
   playback; Qt WebEngine is not installed.
-- On Ubuntu/Debian, the Qt XCB platform plugin needs `libxcb-cursor0`.
+- On Ubuntu/Debian, Qt also needs `libxcb-cursor0` for the XCB platform plugin
+  and `libegl1` for EGL support.
 - An internet connection for the initial Python dependency installation.
 
 On Ubuntu/Debian, install the system packages with:
 
 ```bash
 sudo apt update
-sudo apt install ffmpeg libxcb-cursor0 python3 python3-venv
+sudo apt install ffmpeg libegl1 libxcb-cursor0 python3 python3-venv
 python3 --version
 ```
 
