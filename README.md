@@ -1,41 +1,61 @@
 # GPX Tagged Video
 
 Local desktop application for synchronizing a video and a GPX track.
-The parsing, editing, and MP4 export stages are implemented; progress is tracked in
-[SUIVI_AVANCEMENT.md](./SUIVI_AVANCEMENT.md).
+The parsing, editing, and MP4 export stages are implemented.
 
 ## Requirements
 
-- Python 3.12 or newer.
-- FFmpeg and ffprobe available in the `PATH`.
-- A graphical Qt session to run the application.
-- On Ubuntu/Debian, Qt's XCB platform plugin requires `libxcb-cursor0`:
-  `sudo apt install libxcb-cursor0`.
+Install these prerequisites before the first launch:
 
-Python dependencies are declared with fixed versions in `pyproject.toml`.
-PySide6 Addons provides Qt Multimedia for video playback; Qt WebEngine is not
-installed.
+- Python 3.12 or newer, including the `venv` module. The setup script creates
+  `.venv` and installs the pinned Python dependencies from `pyproject.toml`.
+- `ffmpeg` and `ffprobe` on `PATH`. On Ubuntu/Debian, both are provided by the
+  `ffmpeg` package.
+- A graphical desktop session. The application uses Qt Multimedia for video
+  playback; Qt WebEngine is not installed.
+- On Ubuntu/Debian, the Qt XCB platform plugin needs `libxcb-cursor0`.
+- An internet connection for the initial Python dependency installation.
 
-## Languages
-
-The interface starts in English by default. The "Language" menu lets you choose
-English, French, Spanish, or German; restart the application to apply the change.
-The choice is retained in the application settings.
-
-Translations are maintained in `src/gpx_video_editor/locale/*/LC_MESSAGES/*.po`.
-The standard `gettext` module is used at runtime. `python-gettext`, installed in
-`.venv` with the development dependencies, compiles the catalogs without requiring
-GNU gettext (`msgfmt`) on the system. `setup_venv.sh` compiles the catalogs for a
-fresh installation, and `run_app.sh` recompiles them at every launch so that the
-latest changes in the `.po` files are applied. French remains the interface source
-text, so it does not need to be translated again as French strings. To compile
-manually:
+On Ubuntu/Debian, install the system packages with:
 
 ```bash
-./compile_translations.sh
+sudo apt update
+sudo apt install ffmpeg libxcb-cursor0 python3 python3-venv
+python3 --version
 ```
 
+This installs the distribution's default Python and venv support. That
+interpreter must be version 3.12 or newer. If it is older, install Python 3.12
+or newer and its matching venv package instead; for example, where those
+packages are available:
+
+```bash
+sudo apt install python3.12 python3.12-venv
+```
+
+`setup_venv.sh` prefers `python3.12` when present, otherwise it uses `python3`.
+Install the matching `pythonX.Y-venv` package for whichever interpreter it will
+use (`python3-venv` for the distribution's default `python3`, or for example
+`python3.12-venv` if it will use `python3.12`).
+You do not need to install `python3-pip`: the setup script installs/updates pip
+inside `.venv`. GNU gettext and build tools are not required; translation
+compilation and Python dependency installation are handled by the setup script.
+On the first `./run_app.sh` launch, the script runs `setup_venv.sh` automatically
+if `.venv` has not been installed yet, then compiles the translations and starts
+the application. After installing the system prerequisites above, you can go
+straight to `./run_app.sh`.
+
 ## Local installation
+
+For a normal first launch, just run 
+```bash
+./run_app.sh
+```
+it creates `.venv` and installs
+the Python dependencies if needed, compiles the translations, and launches the
+application. You do not need to run the setup and translation scripts separately.
+
+To install the environment without starting the application, run:
 
 ```bash
 ./setup_venv.sh
@@ -45,8 +65,7 @@ The script creates `.venv` if necessary, updates `pip`, and installs the project
 editable mode with the development dependencies.
 On Ubuntu/Debian, if creating or repairing the virtual environment fails, install
 `python3-venv` (or the package matching your Python version, such as
-`python3.12-venv`), then rerun the script. `python3-pip` alone does not provide `pip`
-inside `.venv`.
+`python3.12-venv`), then rerun the script.
 
 ## Run the application and tests
 
@@ -229,6 +248,26 @@ selected start, the bounds remain unchanged and the interface explains how to co
 the selection. Equal durations alone do not guarantee that video and GPX events start
 at the same time.
 
+
+## Languages
+
+The interface starts in English by default. The "Language" menu lets you choose
+English, French, Spanish, or German; restart the application to apply the change.
+The choice is retained in the application settings.
+
+Translations are maintained in `src/gpx_video_editor/locale/*/LC_MESSAGES/*.po`.
+The standard `gettext` module is used at runtime. `python-gettext`, installed in
+`.venv` with the development dependencies, compiles the catalogs without requiring
+GNU gettext (`msgfmt`) on the system. `setup_venv.sh` compiles the catalogs for a
+fresh installation, and `run_app.sh` recompiles them at every launch so that the
+latest changes in the `.po` files are applied. French remains the interface source
+text, so it does not need to be translated again as French strings. To compile
+manually after editing a `.po` file (with `.venv` already set up):
+
+```bash
+./compile_translations.sh
+```
+
 ## Main dependency licenses
 
 - PySide6 Addons and Essentials: LGPLv3/GPLv3 or commercial Qt license; verify obligations before redistribution.
@@ -237,4 +276,4 @@ at the same time.
 - Ruff: MIT.
 - FFmpeg: license depends on build options; inspect `ffmpeg -L` for the installation in use.
 
-Example resources are not redistributed by the software. See the licensing precautions in [PLAN_IMPLEMENTATION.md](./PLAN_IMPLEMENTATION.md).
+
