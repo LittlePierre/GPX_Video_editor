@@ -277,4 +277,6 @@ manually after editing a `.po` file (with `.venv` already set up):
 - Ruff: MIT.
 - FFmpeg: license depends on build options; inspect `ffmpeg -L` for the installation in use.
 
+## Screenshot 
+<img width="1920" height="1160" alt="image" src="https://github.com/user-attachments/assets/747821af-77bd-4853-9ac4-6835d8a9d4f9" />
 
