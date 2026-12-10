@@ -318,6 +318,24 @@ msgstr "Select the exported GPX track"
 msgid "Créer le fichier XML Incyclist"
 msgstr "Create Incyclist XML file"
 
+msgid "Titre de la sortie"
+msgstr "Ride title"
+
+msgid "Titre à afficher dans le XML Incyclist :"
+msgstr "Title to display in the Incyclist XML:"
+
+msgid "Titre invalide"
+msgstr "Invalid title"
+
+msgid "Le titre de la sortie ne peut pas être vide."
+msgstr "The ride title cannot be empty."
+
+msgid "Détection du pays"
+msgstr "Country lookup"
+
+msgid "Pour déterminer le pays, la première coordonnée GPX sera transmise à Nominatim/OpenStreetMap. Continuer ?\n\n© OpenStreetMap contributors"
+msgstr "To determine the country, the first GPX coordinate will be sent to Nominatim/OpenStreetMap. Continue?\n\n© OpenStreetMap contributors"
+
 msgid "XML (*.xml)"
 msgstr "XML (*.xml)"
 

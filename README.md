@@ -194,7 +194,15 @@ never replaced; an existing export requires confirmation.
 "Create Incyclist XML" requests an already exported MP4 and GPX, then creates the XML
 control file next to the chosen location. Relative paths point to the selected files;
 the framerate and frame count come from the verified video, with frames numbered
-starting at 1. A supplied XML template can be used through the Python API, and its
+starting at 1. The first valid GPX coordinate is sent to Nominatim/OpenStreetMap to
+determine the ISO 3166-1 alpha-2 country code (for example `FR`); the application asks
+for confirmation before sending it. See the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
+and the [OpenStreetMap attribution guidance](https://www.openstreetmap.org/copyright).
+The title is requested and defaults to the video filename. The `<id>` is written as a
+hyphenated UUID. The reverse-geocoding endpoint can be changed without an application
+update by setting
+`GPX_TAGGED_VIDEO_NOMINATIM_REVERSE_URL` to another compatible reverse-geocoding URL.
+A supplied XML template can be used through the Python API, and its
 `informations` elements are preserved; the interface creates a neutral template to
 avoid retaining metadata from a sample route. The output is verified before publication
 and an existing XML requires confirmation. Compatibility with the Incyclist importer

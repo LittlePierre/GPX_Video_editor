@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -1079,12 +1080,14 @@ class EditorWindow(QMainWindow):
         destination: str | Path,
         *,
         overwrite: bool = False,
+        title: str | None = None,
     ) -> IncyclistXmlResult:
         return export_incyclist_xml(
             video_path,
             gpx_path,
             destination,
             overwrite=overwrite,
+            title=title,
         )
 
     def _refresh_range_controls(self) -> None:
@@ -1609,6 +1612,22 @@ class EditorWindow(QMainWindow):
         destination = Path(path)
         if destination.suffix.lower() != ".xml":
             destination = destination.with_suffix(".xml")
+        title, accepted = QInputDialog.getText(
+            self,
+            _("Titre de la sortie"),
+            _("Titre à afficher dans le XML Incyclist :"),
+            text=Path(video_path).stem,
+        )
+        if not accepted:
+            return
+        title = title.strip()
+        if not title:
+            QMessageBox.warning(
+                self,
+                _("Titre invalide"),
+                _("Le titre de la sortie ne peut pas être vide."),
+            )
+            return
         overwrite = False
         if destination.exists():
             answer = QMessageBox.question(
@@ -1623,12 +1642,26 @@ class EditorWindow(QMainWindow):
             if answer != QMessageBox.StandardButton.Yes:
                 return
             overwrite = True
+        answer = QMessageBox.question(
+            self,
+            _("Détection du pays"),
+            _(
+                "Pour déterminer le pays, la première coordonnée GPX sera transmise "
+                "à Nominatim/OpenStreetMap. Continuer ?\n\n"
+                "© OpenStreetMap contributors"
+            ),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
         try:
             result = self.export_incyclist_xml_to(
                 video_path,
                 gpx_path,
                 destination,
                 overwrite=overwrite,
+                title=title,
             )
         except (OSError, IncyclistXmlError, ValueError) as error:
             logger.exception("Échec de la création du XML Incyclist vers %s", destination)

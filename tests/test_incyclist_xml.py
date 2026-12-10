@@ -1,11 +1,19 @@
+import io
+import json
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+from uuid import UUID
 
 import pytest
 from lxml import etree
 
-from gpx_video_editor.incyclist_xml import IncyclistXmlError, export_incyclist_xml
+from gpx_video_editor.incyclist_xml import (
+    IncyclistXmlError,
+    _lookup_country,
+    export_incyclist_xml,
+)
 
 
 def create_video(path: Path) -> Path:
@@ -43,7 +51,12 @@ def create_gpx(path: Path) -> Path:
     return path
 
 
-def test_exports_valid_xml_with_measured_frames_and_relative_unicode_paths(tmp_path):
+def test_exports_valid_xml_with_measured_frames_and_relative_unicode_paths(tmp_path, monkeypatch):
+    lookup_coordinates = []
+    monkeypatch.setattr(
+        "gpx_video_editor.incyclist_xml._lookup_country",
+        lambda latitude, longitude: lookup_coordinates.append((latitude, longitude)) or "FR",
+    )
     media_dir = tmp_path / "sortie vélo"
     media_dir.mkdir()
     video = create_video(media_dir / "vidéo & forêt.mp4")
@@ -57,16 +70,29 @@ def test_exports_valid_xml_with_measured_frames_and_relative_unicode_paths(tmp_p
     assert root.findtext("video-file-path") == "sortie vélo/vidéo & forêt.mp4"
     assert root.findtext("gpx-file-path") == "sortie vélo/trace été.gpx"
     assert root.findtext("name") == "vidéo & forêt"
+    assert root.findtext("country") == "FR"
+    assert root.findtext("title") == "vidéo & forêt"
     assert root.findtext("framerate") == "10"
     assert root.findtext("start-frame") == "1"
     assert root.findtext("end-frame") == "20"
     assert root.findtext("id") == result.identifier
+    assert result.identifier == str(UUID(result.identifier))
+    assert lookup_coordinates == [(45.0, 6.0)]
     assert result.frame_rate == pytest.approx(10)
     assert result.frame_count == 20
     assert result.path == destination.resolve()
 
 
-def test_generates_a_unique_identifier_and_preserves_template_information(tmp_path):
+def test_generates_a_unique_identifier_and_preserves_template_information(tmp_path, monkeypatch):
+    def fake_country_lookup(latitude, longitude):
+        assert latitude == 45
+        assert longitude == 6
+        return "FR"
+
+    monkeypatch.setattr(
+        "gpx_video_editor.incyclist_xml._lookup_country",
+        fake_country_lookup,
+    )
     video = create_video(tmp_path / "sortie.mp4")
     gpx = create_gpx(tmp_path / "trace.gpx")
     template = tmp_path / "modele.xml"
@@ -78,15 +104,42 @@ def test_generates_a_unique_identifier_and_preserves_template_information(tmp_pa
         encoding="utf-8",
     )
 
-    first = export_incyclist_xml(video, gpx, tmp_path / "first.xml", template_path=template)
+    first = export_incyclist_xml(
+        video, gpx, tmp_path / "first.xml", template_path=template, title="Ma balade"
+    )
     second = export_incyclist_xml(video, gpx, tmp_path / "second.xml")
     root = etree.parse(str(first.path)).getroot()
 
     assert first.identifier != second.identifier
     information = root.find("./informations/information")
+    assert root.findtext("country") == "FR"
+    assert root.findtext("title") == "Ma balade"
     assert information is not None
     assert information.get("en") == "A & B"
     assert information.text == "Texte & suite"
+
+
+def test_lookup_country_uses_nominatim_country_detail(monkeypatch):
+    requests = []
+
+    def fake_urlopen(request, timeout):
+        requests.append((request, timeout))
+        return io.BytesIO(json.dumps({"address": {"country_code": "fr"}}).encode())
+
+    monkeypatch.setattr("gpx_video_editor.incyclist_xml.urlopen", fake_urlopen)
+
+    assert _lookup_country(45.5, 6.25) == "FR"
+    request, timeout = requests[0]
+    query = parse_qs(urlparse(request.full_url).query)
+    assert query == {
+        "lat": ["45.5"],
+        "lon": ["6.25"],
+        "format": ["jsonv2"],
+        "addressdetails": ["1"],
+        "zoom": ["3"],
+    }
+    assert "GPX Tagged Video/" in request.get_header("User-agent")
+    assert timeout == 10
 
 
 def test_refuses_to_replace_media_or_existing_xml_without_confirmation(tmp_path):

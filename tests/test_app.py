@@ -19,11 +19,13 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QMouseEvent, QPixmap, QWheelEvent
 from PySide6.QtMultimedia import QMediaPlayer
+from PySide6.QtWidgets import QMessageBox
 
 from gpx_video_editor import __version__
 from gpx_video_editor.app import configure_logging, create_main_window
 from gpx_video_editor.editor_window import _configure_video_backend
 from gpx_video_editor.gpx_io import parse_gpx
+from gpx_video_editor.incyclist_xml import IncyclistXmlResult
 from gpx_video_editor.media_probe import probe_video
 from gpx_video_editor.project_io import ProjectError
 
@@ -103,6 +105,46 @@ def test_minimal_window_can_be_created(qapp):
         "Deutsch",
     ]
     assert language_menu.actions()[0].isChecked()
+    window.close()
+
+
+def test_incyclist_xml_prompts_for_default_title_and_country_consent(qapp, tmp_path, monkeypatch):
+    assert qapp is not None
+    video_path = tmp_path / "sortie par défaut.mp4"
+    gpx_path = tmp_path / "trace.gpx"
+    destination = tmp_path / "sortie.xml"
+    window = create_main_window()
+    open_dialog = Mock(side_effect=[(str(video_path), ""), (str(gpx_path), "")])
+    save_dialog = Mock(return_value=(str(destination), ""))
+    title_dialog = Mock(return_value=(video_path.stem, True))
+    question_dialog = Mock(return_value=QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr("gpx_video_editor.editor_window.QFileDialog.getOpenFileName", open_dialog)
+    monkeypatch.setattr("gpx_video_editor.editor_window.QFileDialog.getSaveFileName", save_dialog)
+    monkeypatch.setattr("gpx_video_editor.editor_window.QInputDialog.getText", title_dialog)
+    monkeypatch.setattr("gpx_video_editor.editor_window.QMessageBox.question", question_dialog)
+    monkeypatch.setattr("gpx_video_editor.editor_window.QMessageBox.information", Mock())
+    result = IncyclistXmlResult(
+        destination,
+        video_path,
+        gpx_path,
+        frame_rate=30,
+        frame_count=1,
+        identifier="efa11fe6-d218-4b30-b142-56983c724356",
+    )
+    export_mock = Mock(return_value=result)
+    monkeypatch.setattr(window, "export_incyclist_xml_to", export_mock)
+
+    window._choose_incyclist_xml_inputs()
+
+    assert title_dialog.call_args.kwargs["text"] == "sortie par défaut"
+    assert "Nominatim/OpenStreetMap" in question_dialog.call_args.args[2]
+    export_mock.assert_called_once_with(
+        str(video_path),
+        str(gpx_path),
+        destination,
+        overwrite=False,
+        title="sortie par défaut",
+    )
     window.close()
 
 
