@@ -61,6 +61,9 @@ application. You do not need to run the setup and translation scripts separately
 * 2 - Open a MP4 video
 * 3 - Open a GPX trace
 * 4 - Start playing the video to allow software to decode it
+    * Use `Fast forward` and `Fast rewind` to cycle through 2x, 4x, 8x, then
+      1x; `Reverse playback` plays backwards. `Play` pauses playback
+      and resumes at normal forward speed.
 
 * 5 - Create areas :
     * First area :

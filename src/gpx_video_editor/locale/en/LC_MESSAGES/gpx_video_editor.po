@@ -48,6 +48,15 @@ msgstr "Full preview — no range selected."
 msgid "Play"
 msgstr "Play"
 
+msgid "Fast forward ({speed}x)"
+msgstr "Fast forward ({speed}x)"
+
+msgid "Reverse playback"
+msgstr "Reverse playback"
+
+msgid "Fast rewind ({speed}x)"
+msgstr "Fast rewind ({speed}x)"
+
 msgid "Previous frame"
 msgstr "Previous frame"
 

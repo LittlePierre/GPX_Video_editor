@@ -108,6 +108,67 @@ def test_minimal_window_can_be_created(qapp):
     window.close()
 
 
+def test_playback_speed_controls_cycle_and_reverse_can_be_paused(qapp):
+    assert qapp is not None
+    window = create_main_window()
+    player = Mock()
+    player.playbackState.return_value = QMediaPlayer.PlaybackState.PausedState
+    player.duration.return_value = 2000
+    window.player = player
+
+    for speed in (2, 4, 8, 1):
+        window.fast_forward_button.click()
+        assert player.setPlaybackRate.call_args.args == (float(speed),)
+
+    window.fast_forward_button.click()
+    window.play_button.click()
+    assert player.setPlaybackRate.call_args.args == (1.0,)
+
+    window.reverse_playback_button.click()
+    assert window._reverse_timer.isActive()
+    assert window.reverse_playback_button.isChecked()
+    window._target_video_position_milliseconds = 1000
+    window.seek_video = Mock(
+        side_effect=lambda seconds: setattr(
+            window, "_target_video_position_milliseconds", round(seconds * 1000)
+        )
+    )
+    window._step_reverse_playback()
+    first_reverse_position = 1000 - window._reverse_timer.interval()
+    assert window.seek_video.call_args.args[0] == pytest.approx(first_reverse_position / 1000)
+    assert window._reverse_seek_pending
+    assert not window._reverse_timer.isActive()
+    window._position_changed(first_reverse_position)
+    assert not window._reverse_seek_pending
+    assert window._reverse_timer.isActive()
+    for speed in (2, 4, 8, 1):
+        window.fast_rewind_button.click()
+        assert window._reverse_speed == speed
+
+    window.seek_video.reset_mock()
+    window._target_video_position_milliseconds = 1000
+    window.fast_rewind_button.click()
+    window._step_reverse_playback()
+    assert window.seek_video.call_args.args[0] == pytest.approx(
+        (1000 - window._reverse_timer.interval() * 2) / 1000
+    )
+    assert window._reverse_seek_pending
+    window._position_changed(1000 - window._reverse_timer.interval() * 2)
+
+    play_calls = player.play.call_count
+    window.play_button.click()
+    assert not window._reverse_timer.isActive()
+    assert not window.reverse_playback_button.isChecked()
+    assert player.play.call_count == play_calls
+
+    window.fast_rewind_button.click()
+    window._target_video_position_milliseconds = 0
+    window._step_reverse_playback()
+    assert not window._reverse_timer.isActive()
+    assert not window.reverse_playback_button.isChecked()
+    window.close()
+
+
 def test_incyclist_xml_prompts_for_default_title_and_country_consent(qapp, tmp_path, monkeypatch):
     assert qapp is not None
     video_path = tmp_path / "sortie par défaut.mp4"

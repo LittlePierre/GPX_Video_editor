@@ -48,6 +48,15 @@ msgstr "Gesamtvorschau — kein Bereich ausgewählt."
 msgid "Play"
 msgstr "Wiedergabe"
 
+msgid "Fast forward ({speed}x)"
+msgstr "Vorspulen ({speed}x)"
+
+msgid "Reverse playback"
+msgstr "Rückwärtswiedergabe"
+
+msgid "Fast rewind ({speed}x)"
+msgstr "Schneller Rücklauf ({speed}x)"
+
 msgid "Previous frame"
 msgstr "Vorheriges Einzelbild"
 

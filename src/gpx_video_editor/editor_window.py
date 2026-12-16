@@ -8,7 +8,17 @@ from itertools import pairwise
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QUrl, Signal
+from PySide6.QtCore import (
+    QPointF,
+    QRectF,
+    QSettings,
+    QStandardPaths,
+    Qt,
+    QThread,
+    QTimer,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import (
     QActionGroup,
     QColor,
@@ -581,6 +591,14 @@ class EditorWindow(QMainWindow):
         self.player.setAudioOutput(self.audio_output)
         self.video_widget = QVideoWidget(self)
         self.player.setVideoOutput(self.video_widget)
+        self._reverse_playing = False
+        self._reverse_speed = 1
+        self._forward_speed = 1
+        self._reverse_seek_pending = False
+        self._reverse_timer = QTimer(self)
+        self._reverse_timer.setInterval(33)
+        self._reverse_timer.setSingleShot(True)
+        self._reverse_timer.timeout.connect(self._step_reverse_playback)
 
         self.video_path_label = QLabel(_("Video: not loaded"))
         self.gpx_path_label = QLabel(_("GPX: not loaded"))
@@ -607,6 +625,10 @@ class EditorWindow(QMainWindow):
         self.mapping_context_label = QLabel(_("Full preview — no range selected."))
 
         self.play_button = QPushButton(_("Play"))
+        self.fast_forward_button = QPushButton(_("Fast forward ({speed}x)").format(speed=1))
+        self.reverse_playback_button = QPushButton(_("Reverse playback"))
+        self.reverse_playback_button.setCheckable(True)
+        self.fast_rewind_button = QPushButton(_("Fast rewind ({speed}x)").format(speed=1))
         self.previous_frame_button = QPushButton(_("Previous frame"))
         self.next_frame_button = QPushButton(_("Next frame"))
         self.position_slider = QSlider(Qt.Orientation.Horizontal)
@@ -741,6 +763,11 @@ class EditorWindow(QMainWindow):
         player_controls.addWidget(self.position_slider, 1)
         player_controls.addWidget(self.position_label)
         video_column.addLayout(player_controls)
+        speed_controls = QHBoxLayout()
+        speed_controls.addWidget(self.fast_forward_button)
+        speed_controls.addWidget(self.reverse_playback_button)
+        speed_controls.addWidget(self.fast_rewind_button)
+        video_column.addLayout(speed_controls)
         video_column.addWidget(QLabel(_("Video timeline")))
         video_column.addWidget(self.video_timeline)
         video_markers = QHBoxLayout()
@@ -832,6 +859,9 @@ class EditorWindow(QMainWindow):
         self.open_video_button.clicked.connect(self._choose_video)
         self.open_gpx_button.clicked.connect(self._choose_gpx)
         self.play_button.clicked.connect(self._toggle_playback)
+        self.fast_forward_button.clicked.connect(self._cycle_fast_forward_speed)
+        self.reverse_playback_button.clicked.connect(self._toggle_reverse_playback)
+        self.fast_rewind_button.clicked.connect(self._cycle_fast_rewind_speed)
         self.previous_frame_button.clicked.connect(lambda: self.step_video_frame(-1))
         self.next_frame_button.clicked.connect(lambda: self.step_video_frame(1))
         self.associate_button.clicked.connect(self._associate_from_controls)
@@ -895,6 +925,14 @@ class EditorWindow(QMainWindow):
         metadata = probe_video(source)
         self.video_metadata = metadata
         self._target_video_position_milliseconds = 0
+        self._reverse_timer.stop()
+        self._reverse_playing = False
+        self._reverse_speed = 1
+        self._forward_speed = 1
+        self._reverse_seek_pending = False
+        self.reverse_playback_button.setChecked(False)
+        self.player.setPlaybackRate(1.0)
+        self._update_fast_speed_buttons()
         self.video_path_label.setText(_("Video: ") + str(metadata.path))
         self.video_metadata_label.setText(
             _(
@@ -1391,7 +1429,16 @@ class EditorWindow(QMainWindow):
         self.warnings.setPlainText("\n".join(current))
 
     def _position_changed(self, position: int) -> None:
-        if position != 0 or self._target_video_position_milliseconds == 0:
+        if self._reverse_seek_pending:
+            if position == self._target_video_position_milliseconds:
+                self._reverse_seek_pending = False
+                if position == 0:
+                    self._stop_reverse_playback()
+                else:
+                    self._reverse_timer.start()
+            else:
+                position = self._target_video_position_milliseconds
+        elif position != 0 or self._target_video_position_milliseconds == 0:
             self._target_video_position_milliseconds = position
         else:
             position = self._target_video_position_milliseconds
@@ -1450,15 +1497,99 @@ class EditorWindow(QMainWindow):
             return
 
     def _toggle_playback(self) -> None:
+        if self._reverse_playing:
+            self._stop_reverse_playback()
+            return
         if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
             self.player.pause()
         else:
+            self._forward_speed = 1
+            self.player.setPlaybackRate(1.0)
+            self._update_fast_speed_buttons()
             self.player.play()
+        self._update_play_button()
 
     def _playback_state_changed(self, state: QMediaPlayer.PlaybackState) -> None:
-        self.play_button.setText(
-            _("Pause") if state == QMediaPlayer.PlaybackState.PlayingState else _("Play")
+        is_playing = self._reverse_playing or state == QMediaPlayer.PlaybackState.PlayingState
+        self.play_button.setText(_("Pause") if is_playing else _("Play"))
+
+    def _update_play_button(self) -> None:
+        is_playing = self._reverse_playing or (
+            self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
         )
+        self.play_button.setText(_("Pause") if is_playing else _("Play"))
+
+    def _update_fast_speed_buttons(self) -> None:
+        self.fast_forward_button.setText(
+            _("Fast forward ({speed}x)").format(speed=self._forward_speed)
+        )
+        self.fast_rewind_button.setText(
+            _("Fast rewind ({speed}x)").format(speed=self._reverse_speed)
+        )
+
+    def _stop_reverse_playback(self) -> None:
+        self._reverse_timer.stop()
+        self._reverse_seek_pending = False
+        self._reverse_playing = False
+        self._reverse_speed = 1
+        self.reverse_playback_button.setChecked(False)
+        self._update_fast_speed_buttons()
+        self._update_play_button()
+
+    def _cycle_fast_forward_speed(self) -> None:
+        self._forward_speed = {1: 2, 2: 4, 4: 8, 8: 1}[self._forward_speed]
+        self._reverse_timer.stop()
+        self._reverse_playing = False
+        self._reverse_speed = 1
+        self._reverse_seek_pending = False
+        self.reverse_playback_button.setChecked(False)
+        self.player.setPlaybackRate(float(self._forward_speed))
+        self.player.play()
+        self._update_fast_speed_buttons()
+        self._update_play_button()
+
+    def _toggle_reverse_playback(self) -> None:
+        if self._reverse_playing:
+            self._stop_reverse_playback()
+            self._forward_speed = 1
+            self.player.setPlaybackRate(1.0)
+            self.player.play()
+        else:
+            self._reverse_playing = True
+            self._reverse_speed = 1
+            self._forward_speed = 1
+            self._reverse_seek_pending = False
+            self.player.pause()
+            self._reverse_timer.start()
+        self.reverse_playback_button.setChecked(self._reverse_playing)
+        self._update_fast_speed_buttons()
+        self._update_play_button()
+
+    def _cycle_fast_rewind_speed(self) -> None:
+        self._reverse_speed = {1: 2, 2: 4, 4: 8, 8: 1}[self._reverse_speed]
+        self._reverse_timer.stop()
+        self._reverse_playing = True
+        self._forward_speed = 1
+        self.player.pause()
+        self.reverse_playback_button.setChecked(True)
+        if not self._reverse_seek_pending:
+            self._reverse_timer.start()
+        self._update_fast_speed_buttons()
+        self._update_play_button()
+
+    def _step_reverse_playback(self) -> None:
+        self._reverse_timer.stop()
+        if self._reverse_seek_pending:
+            return
+        position = self._target_video_position_milliseconds
+        if position <= 0:
+            self._stop_reverse_playback()
+            return
+        target_position = max(
+            0, position - self._reverse_timer.interval() * self._reverse_speed
+        )
+        self._reverse_seek_pending = True
+        self.seek_video(target_position / 1000)
 
     def _media_status_changed(self, status: QMediaPlayer.MediaStatus) -> None:
         logger.info(

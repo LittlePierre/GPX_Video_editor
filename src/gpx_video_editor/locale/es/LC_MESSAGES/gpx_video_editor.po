@@ -48,6 +48,15 @@ msgstr "Vista previa global — no hay ningún tramo seleccionado."
 msgid "Play"
 msgstr "Reproducir"
 
+msgid "Fast forward ({speed}x)"
+msgstr "Avance rápido ({speed}x)"
+
+msgid "Reverse playback"
+msgstr "Reproducción inversa"
+
+msgid "Fast rewind ({speed}x)"
+msgstr "Rebobinado rápido ({speed}x)"
+
 msgid "Previous frame"
 msgstr "Fotograma anterior"
 

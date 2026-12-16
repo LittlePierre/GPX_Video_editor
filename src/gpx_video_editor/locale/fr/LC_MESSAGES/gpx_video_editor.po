@@ -48,6 +48,15 @@ msgstr "Aperçu global — aucune association sélectionnée."
 msgid "Play"
 msgstr "Lire"
 
+msgid "Fast forward ({speed}x)"
+msgstr "Avance rapide ({speed}x)"
+
+msgid "Reverse playback"
+msgstr "Lecture arrière"
+
+msgid "Fast rewind ({speed}x)"
+msgstr "Retour rapide ({speed}x)"
+
 msgid "Previous frame"
 msgstr "Image précédente"
 
