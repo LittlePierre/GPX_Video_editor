@@ -3,7 +3,61 @@
 Local desktop application for synchronizing a video and a GPX track.
 The parsing, editing, and MP4 export stages are implemented.
 
-## Requirements
+## AppImage
+
+No Python or virtual environment setup is required when using the AppImage.
+Download the x86_64 AppImage from the
+[GitHub Releases page](https://github.com/LittlePierre/GPX_Video_editor/releases),
+under **Assets**, or download the `gpx-video-editor-appimage` artifact from a
+successful run in [GitHub Actions](https://github.com/LittlePierre/GPX_Video_editor/actions/workflows/appimage.yml).
+For a development build, open the workflow run, scroll to **Artifacts**, and
+download `gpx-video-editor-appimage`; GitHub artifacts expire and may not be
+available after the retention period. Tagged releases attach the AppImage
+directly to the GitHub Release page.
+
+Open a terminal in the directory containing the downloaded file, then make it
+executable and start the application:
+
+```bash
+chmod +x gpx-video-editor-x86_64.AppImage
+./gpx-video-editor-x86_64.AppImage
+```
+
+Pushing a tag (for example, `0.1.0` or `v0.1.0`) creates a GitHub Release with
+generated release notes and the AppImage attached. The build bundles the
+application and FFmpeg runtime dependencies.
+
+## Short Tutorial
+
+* 1 - Choose your language and restart the application.
+* 2 - Open an MP4 video.
+* 3 - Open a GPX track.
+* 4 - Start playing the video to allow the software to decode it.
+    * Use `Fast forward` and `Fast rewind` to cycle through 2x, 4x, 8x, then
+      1x; `Reverse playback` plays backwards. `Play` pauses playback
+      and resumes at normal forward speed.
+
+* 5 - Create areas:
+    * First area:
+        * Pause the video at the start of the ride and mark that point as the start of the video.
+        * Mark this point as the start of the video area with the `Set video start` button.
+        * Find the matching point in the GPX track timeline and mark it with `Set GPX start`.
+        * Find the end of the video area and mark it with `Set video end`.
+        * You can use the `Match durations` button in the lower part of the interface.
+            * This aligns the duration of the GPX area with the video area.
+        * Alternatively, you can use the fine adjustment settings, but this is not recommended.
+        * When you have finished the first area, save it with the `Save ranges` button.
+        * Use the `Go to video start/end` and `Go to GPX start/end` buttons to jump back to the current draft boundaries.
+    * Following areas:
+        * Click the `New range` button to add a new range.
+        * Repeat until you have finished.
+* 7 - Export the new video.
+* 8 - Export the new GPX track (personal information such as heart rate, power, cadence, and speed will be removed).
+* 9 - Create the Incyclist XML file and have fun.
+
+## Manual installation / development
+
+### Requirements
 
 Install these prerequisites before the first launch:
 
@@ -46,7 +100,7 @@ if `.venv` has not been installed yet, then compiles the translations and starts
 the application. After installing the system prerequisites above, you can go
 straight to `./run_app.sh`.
 
-## Local installation
+### Local installation
 
 For a normal first launch, just run 
 ```bash
@@ -56,36 +110,7 @@ it creates `.venv` and installs
 the Python dependencies if needed, compiles the translations, and launches the
 application. You do not need to run the setup and translation scripts separately.
 
-## Short Tutorial
-* 1 - choose your language and restart application
-* 2 - Open a MP4 video
-* 3 - Open a GPX trace
-* 4 - Start playing the video to allow software to decode it
-    * Use `Fast forward` and `Fast rewind` to cycle through 2x, 4x, 8x, then
-      1x; `Reverse playback` plays backwards. `Play` pauses playback
-      and resumes at normal forward speed.
-
-* 5 - Create areas :
-    * First area :
-        * Pause the video at the start of the ride, and mark that point as the start of the video
-        * Mark this point as the start of the video area with button `Set video start`
-        * Find the matching point of the GPX trace in the time lit and mark it with `Set GPX start`
-        * Find the end of the video area and mark it with `Set video end`
-        * Now you can use button `match durations`in the lower part of the HMI
-            * This will align the duration of the GPX area to the video area
-        * alternatively, you can struggle with `fine adjustment settings`, but I do not recommend it ;)
-        * When you are done with your first area, you can save it with button `save ranges`
-        * Use the `Go to video start/end` and `Go to GPX start/end` buttons to jump back to the current draft boundaries.
-    * Following areas
-        * click on `new range` button to add a new range
-        * repeat until you have finished
-* 7 - Export new video
-* 8 - Export new GPX (personal informations such as heart rate, power, cadence, etc.. will be removed)
-* 9 - Create you incyclist xml and have fun.
-
-
-       
-## Environment setup
+### Environment setup
 To install the environment without starting the application, run:
 
 ```bash
@@ -98,7 +123,7 @@ On Ubuntu/Debian, if creating or repairing the virtual environment fails, instal
 `python3-venv` (or the package matching your Python version, such as
 `python3.12-venv`), then rerun the script.
 
-## Run the application and tests
+### Run the application and tests
 
 From the repository root, use the `.venv` executables directly:
 
@@ -120,15 +145,6 @@ ffmpeg -L               # inspect licenses enabled in this build
 `run_app.sh` recompiles translations before launching the application. If you launch
 it directly with `.venv/bin/gpx-video-editor` or `python -m gpx_video_editor`,
 rerun `./compile_translations.sh` after any modification to the `.po` files.
-
-## AppImage
-
-The GitHub Actions workflow builds an x86_64 AppImage on pushes, pull requests,
-and manual runs. Download the `gpx-video-editor-appimage` artifact from the
-workflow run. Pushing a tag (for example, `0.1.0` or `v0.1.0`) also creates a
-GitHub Release with generated release notes and the AppImage attached. The build
-installs the system dependencies above, runs `setup_venv.sh`, and bundles the
-application and FFmpeg runtime dependencies.
 
 The Qt tests automatically select the `offscreen` backend and do not require a
 graphical display. The application itself requires a graphical Qt session.
