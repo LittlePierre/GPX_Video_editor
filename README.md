@@ -61,7 +61,8 @@ application. You do not need to run the setup and translation scripts separately
 * 2 - Open a MP4 video
 * 3 - Open a GPX trace
 * 4 - Start playing the video to allow software to decode it
-* 5 - Create areas : 
+
+* 5 - Create areas :
     * First area :
         * Pause the video at the start of the ride, and mark that point as the start of the video
         * Mark this point as the start of the video area with button `Set video start`
@@ -71,12 +72,13 @@ application. You do not need to run the setup and translation scripts separately
             * This will align the duration of the GPX area to the video area
         * alternatively, you can struggle with `fine adjustment settings`, but I do not recommend it ;)
         * When you are done with your first area, you can save it with button `save ranges`
+        * Use the `Go to video start/end` and `Go to GPX start/end` buttons to jump back to the current draft boundaries.
     * Following areas
         * click on `new range` button to add a new range
         * repeat until you have finished
-* 6 -Export new video
-* 7 - Export new GPX (personal informations such as heart rate, power, cadence, etc.. will be removed)
-* 8 - Create you incyclist xml and have fun.
+* 7 - Export new video
+* 8 - Export new GPX (personal informations such as heart rate, power, cadence, etc.. will be removed)
+* 9 - Create you incyclist xml and have fun.
 
 
        

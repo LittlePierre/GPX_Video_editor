@@ -617,6 +617,17 @@ class EditorWindow(QMainWindow):
         self.set_video_end_button = QPushButton(_("Définir la fin vidéo"))
         self.set_gpx_start_button = QPushButton(_("Définir le début GPX"))
         self.set_gpx_end_button = QPushButton(_("Définir la fin GPX"))
+        self.go_to_video_start_button = QPushButton(_("Aller au début vidéo"))
+        self.go_to_video_end_button = QPushButton(_("Aller à la fin vidéo"))
+        self.go_to_gpx_start_button = QPushButton(_("Aller au début GPX"))
+        self.go_to_gpx_end_button = QPushButton(_("Aller à la fin GPX"))
+        for button in (
+            self.go_to_video_start_button,
+            self.go_to_video_end_button,
+            self.go_to_gpx_start_button,
+            self.go_to_gpx_end_button,
+        ):
+            button.setEnabled(False)
 
         self.video_start = self._time_spin_box()
         self.video_end = self._time_spin_box()
@@ -736,6 +747,10 @@ class EditorWindow(QMainWindow):
         video_markers.addWidget(self.set_video_start_button)
         video_markers.addWidget(self.set_video_end_button)
         video_column.addLayout(video_markers)
+        video_navigation = QHBoxLayout()
+        video_navigation.addWidget(self.go_to_video_start_button)
+        video_navigation.addWidget(self.go_to_video_end_button)
+        video_column.addLayout(video_navigation)
         video_column.addWidget(self.video_path_label)
         video_column.addWidget(self.video_metadata_label)
 
@@ -750,6 +765,10 @@ class EditorWindow(QMainWindow):
         gpx_markers.addWidget(self.set_gpx_start_button)
         gpx_markers.addWidget(self.set_gpx_end_button)
         track_column.addLayout(gpx_markers)
+        gpx_navigation = QHBoxLayout()
+        gpx_navigation.addWidget(self.go_to_gpx_start_button)
+        gpx_navigation.addWidget(self.go_to_gpx_end_button)
+        track_column.addLayout(gpx_navigation)
         track_column.addWidget(self.gpx_path_label)
         track_column.addWidget(self.gpx_metadata_label)
         media_row.addLayout(video_column, 3)
@@ -833,6 +852,16 @@ class EditorWindow(QMainWindow):
         self.set_video_end_button.clicked.connect(lambda: self._set_boundary_from_video("end"))
         self.set_gpx_start_button.clicked.connect(lambda: self._set_boundary_from_gpx("start"))
         self.set_gpx_end_button.clicked.connect(lambda: self._set_boundary_from_gpx("end"))
+        self.go_to_video_start_button.clicked.connect(
+            lambda: self.seek_video(self.video_start.value())
+        )
+        self.go_to_video_end_button.clicked.connect(lambda: self.seek_video(self.video_end.value()))
+        self.go_to_gpx_start_button.clicked.connect(
+            lambda: self._seek_gpx_elapsed(self.gpx_start.value())
+        )
+        self.go_to_gpx_end_button.clicked.connect(
+            lambda: self._seek_gpx_elapsed(self.gpx_end.value())
+        )
         self.video_timeline.positionSelected.connect(self.seek_video)
         self.gpx_timeline.positionSelected.connect(self._seek_gpx_elapsed)
         self.video_timeline.boundaryMoved.connect(self._move_video_boundary)
@@ -1121,6 +1150,11 @@ class EditorWindow(QMainWindow):
         self.set_video_end_button.setEnabled(can_select_video)
         self.set_gpx_start_button.setEnabled(can_select_gpx)
         self.set_gpx_end_button.setEnabled(can_select_gpx)
+        self.go_to_video_start_button.setEnabled(can_select_video)
+        self.go_to_video_end_button.setEnabled(can_select_video)
+        can_navigate_gpx = can_select_video and can_select_gpx
+        self.go_to_gpx_start_button.setEnabled(can_navigate_gpx)
+        self.go_to_gpx_end_button.setEnabled(can_navigate_gpx)
         self.match_duration_button.setEnabled(can_select_video and can_select_gpx)
         if can_select_video and can_select_gpx:
             self.range_editor = RangeEditor(

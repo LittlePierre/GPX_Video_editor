@@ -369,6 +369,33 @@ def test_source_mark_buttons_only_set_their_own_media_boundary(qapp, tmp_path):
     window.close()
 
 
+def test_go_to_marker_buttons_seek_to_video_and_gpx_boundaries(qapp, tmp_path):
+    assert qapp is not None
+    video_path = create_video(tmp_path / "navigation.mp4")
+    gpx_path = create_gpx(tmp_path / "navigation.gpx")
+    window = create_main_window()
+    document = window.load_gpx(gpx_path)
+    window.load_video(video_path)
+    window.video_start.setValue(0.2)
+    window.video_end.setValue(1.2)
+    window.gpx_start.setValue(0.5)
+    window.gpx_end.setValue(1.5)
+    window.associate_range()
+    window.seek_video(0.5)
+
+    window.go_to_video_start_button.click()
+    assert window._target_video_position_milliseconds == 200
+    window.go_to_video_end_button.click()
+    assert window._target_video_position_milliseconds == 1200
+    window.go_to_gpx_start_button.click()
+    assert window._target_video_position_milliseconds == 200
+    assert window.track_view._current_time == document.points[1].time
+    window.go_to_gpx_end_button.click()
+    assert window._target_video_position_milliseconds == 1200
+    assert window.track_view._current_time == document.points[3].time
+    window.close()
+
+
 def test_invalid_edit_keeps_draft_visible_and_disables_saving(qapp, tmp_path):
     assert qapp is not None
     video_path = create_video(tmp_path / "édition.mp4")

@@ -69,6 +69,18 @@ msgstr "Set GPX start"
 msgid "Définir la fin GPX"
 msgstr "Set GPX end"
 
+msgid "Aller au début vidéo"
+msgstr "Go to video start"
+
+msgid "Aller à la fin vidéo"
+msgstr "Go to video end"
+
+msgid "Aller au début GPX"
+msgstr "Go to GPX start"
+
+msgid "Aller à la fin GPX"
+msgstr "Go to GPX end"
+
 msgid "Enregistrer l'association"
 msgstr "Save range"
 
