@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GPX Video Editor
+Comment=Synchronize a video with a GPX track
+Exec=gpx-video-editor
+Icon=gpx-video-editor
+Categories=AudioVideo;Video;
+Terminal=false

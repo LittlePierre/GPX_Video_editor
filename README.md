@@ -118,6 +118,13 @@ ffmpeg -L               # inspect licenses enabled in this build
 it directly with `.venv/bin/gpx-video-editor` or `python -m gpx_video_editor`,
 rerun `./compile_translations.sh` after any modification to the `.po` files.
 
+## AppImage
+
+The GitHub Actions workflow builds an x86_64 AppImage on pushes, pull requests,
+and manual runs. Download the `gpx-video-editor-appimage` artifact from the
+workflow run. The build installs the system dependencies above, runs
+`setup_venv.sh`, and bundles the application and FFmpeg runtime dependencies.
+
 The Qt tests automatically select the `offscreen` backend and do not require a
 graphical display. The application itself requires a graphical Qt session.
 
