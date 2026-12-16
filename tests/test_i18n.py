@@ -12,7 +12,7 @@ def test_catalogs_provide_the_supported_languages():
     try:
         for language, translation in expected.items():
             configure_language(language)
-            assert _("Lire") == translation
+            assert _("Play") == translation
     finally:
         configure_language("en")
 
@@ -20,7 +20,7 @@ def test_catalogs_provide_the_supported_languages():
 def test_translated_formatted_messages_keep_their_arguments():
     try:
         configure_language("en")
-        message = _("Points : {count} | Durée : {duration}").format(
+        message = _("Points: {count} | Duration: {duration}").format(
             count=12,
             duration="10.0 s",
         )
@@ -30,5 +30,5 @@ def test_translated_formatted_messages_keep_their_arguments():
 
 
 def test_default_language_is_english():
-    configure_language("en")
     assert get_language() == "en"
+    assert _("Play") == "Play"

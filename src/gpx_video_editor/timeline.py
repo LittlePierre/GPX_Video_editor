@@ -25,8 +25,8 @@ class RangeTimeline(QWidget):
         self.setMouseTracking(True)
         self.setToolTip(
             _(
-                "Ligne de temps {source} graduée. "
-                "Cliquez pour naviguer ; glissez les poignées D/F pour ajuster les bornes."
+                "{source} timeline with markers. Click to navigate; drag the S/E "
+                "handles to adjust boundaries."
             ).format(source=source_name.lower())
         )
 
@@ -55,7 +55,7 @@ class RangeTimeline(QWidget):
         painter.drawText(
             8,
             14,
-            _("Position courante : ") + _format_seconds(self._position),
+            _("Current position: ") + _format_seconds(self._position),
         )
         if self._duration <= 0:
             return
