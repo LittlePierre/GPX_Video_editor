@@ -125,10 +125,10 @@ rerun `./compile_translations.sh` after any modification to the `.po` files.
 
 The GitHub Actions workflow builds an x86_64 AppImage on pushes, pull requests,
 and manual runs. Download the `gpx-video-editor-appimage` artifact from the
-workflow run. Pushing a tag whose name starts with `v` (for example, `v0.1.0`)
-also creates a GitHub Release with generated release notes and the AppImage
-attached. The build installs the system dependencies above, runs
-`setup_venv.sh`, and bundles the application and FFmpeg runtime dependencies.
+workflow run. Pushing a tag (for example, `0.1.0` or `v0.1.0`) also creates a
+GitHub Release with generated release notes and the AppImage attached. The build
+installs the system dependencies above, runs `setup_venv.sh`, and bundles the
+application and FFmpeg runtime dependencies.
 
 The Qt tests automatically select the `offscreen` backend and do not require a
 graphical display. The application itself requires a graphical Qt session.
