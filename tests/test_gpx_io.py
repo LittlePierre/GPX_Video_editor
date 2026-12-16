@@ -23,6 +23,7 @@ def write_gpx(tmp_path: Path, body: str, name: str = "sample.gpx") -> Path:
     return path
 
 
+@pytest.mark.skipif(not EXAMPLE_GPX.is_file(), reason="Optional example GPX is not included in CI")
 def test_parse_first_example_extensions_and_count():
     document = parse_gpx(EXAMPLE_GPX)
 
@@ -44,6 +45,7 @@ def test_parse_first_example_extensions_and_count():
     assert first.extension_xml
 
 
+@pytest.mark.skipif(not AFTERNOON_GPX.is_file(), reason="Optional example GPX is not included in CI")
 def test_parse_second_example_power():
     document = parse_gpx(AFTERNOON_GPX)
 
@@ -55,6 +57,7 @@ def test_parse_second_example_power():
     assert first.cadence == 0
 
 
+@pytest.mark.skipif(not NEW_GPX.is_file(), reason="Optional example GPX is not included in CI")
 def test_parse_new_example_gravel_gpx():
     document = parse_gpx(NEW_GPX)
 

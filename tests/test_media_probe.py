@@ -44,6 +44,7 @@ def create_video(path: Path) -> Path:
     return path
 
 
+@pytest.mark.skipif(not EXAMPLE_VIDEO.is_file(), reason="Optional example video is not included in CI")
 def test_probe_reads_example_video_metadata_from_pts():
     metadata = probe_video(EXAMPLE_VIDEO)
 
@@ -58,6 +59,9 @@ def test_probe_reads_example_video_metadata_from_pts():
 
 @pytest.mark.parametrize("video_path", NEW_EXAMPLE_VIDEOS)
 def test_probe_reads_1080p_60fps_new_examples(video_path):
+    if not video_path.is_file():
+        pytest.skip("Optional example video is not included in CI")
+
     metadata = probe_video(video_path)
 
     assert metadata.duration_seconds == pytest.approx(104.8047)
